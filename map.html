@@ -23,7 +23,7 @@ canvas { display:block; }
   pointer-events:none; width:16px; height:16px;
 }
 #cross::before,#cross::after {
-  content:''; position:absolute; background:rgba(255,255,255,0.8);
+  content:''; position:absolute; background:rgba(255,255,255,0.85);
 }
 #cross::before { width:2px; height:100%; left:50%; transform:translateX(-50%); }
 #cross::after  { height:2px; width:100%; top:50%; transform:translateY(-50%); }
@@ -32,7 +32,7 @@ canvas { display:block; }
 <body>
 <div id="err"></div>
 <div id="cross"></div>
-<div id="ui">WASD — Move &nbsp;|&nbsp; Click — Lock Mouse &nbsp;|&nbsp; Mouse — Look &nbsp;|&nbsp; Shift — Sprint</div>
+<div id="ui">WASD — Move &nbsp;|&nbsp; Click — Lock Mouse &nbsp;|&nbsp; Mouse — Look &nbsp;|&nbsp; Shift — Sprint &nbsp;|&nbsp; Space — Jump &nbsp;|&nbsp; Double-Space — Fly &nbsp;|&nbsp; Ctrl — Descend</div>
 
 <script>
 window.onerror = (msg,src,line,col,err) => {
@@ -49,9 +49,11 @@ if (typeof THREE === 'undefined') {
 }
 </script>
 <script>
-(function() {
+(function () {
 
-// ── Renderer ──────────────────────────────────────────────────
+// ═══════════════════════════════════════════════
+//  RENDERER
+// ═══════════════════════════════════════════════
 const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setSize(innerWidth, innerHeight);
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
@@ -60,10 +62,10 @@ renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 document.body.appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x7ab0d0);
-scene.fog = new THREE.Fog(0x7ab0d0, 90, 230);
+scene.background = new THREE.Color(0x6ea8cc);
+scene.fog = new THREE.Fog(0x6ea8cc, 120, 380);
 
-const camera = new THREE.PerspectiveCamera(70, innerWidth / innerHeight, 0.1, 500);
+const camera = new THREE.PerspectiveCamera(68, innerWidth / innerHeight, 0.1, 600);
 camera.position.set(0, 10, 20);
 
 window.addEventListener('resize', () => {
@@ -72,567 +74,1049 @@ window.addEventListener('resize', () => {
   renderer.setSize(innerWidth, innerHeight);
 });
 
-// ── Lighting ──────────────────────────────────────────────────
-scene.add(new THREE.AmbientLight(0xfff0dd, 0.75));
+// ═══════════════════════════════════════════════
+//  LIGHTING
+// ═══════════════════════════════════════════════
+scene.add(new THREE.AmbientLight(0xfff0dd, 0.72));
 
-const sun = new THREE.DirectionalLight(0xfffaee, 2.0);
-sun.position.set(60, 120, 50);
+const sun = new THREE.DirectionalLight(0xfffaee, 2.1);
+sun.position.set(80, 160, 60);
 sun.castShadow = true;
 sun.shadow.mapSize.width = sun.shadow.mapSize.height = 2048;
-sun.shadow.camera.left   = -130;
-sun.shadow.camera.right  =  130;
-sun.shadow.camera.top    =  130;
-sun.shadow.camera.bottom = -130;
-sun.shadow.camera.far    =  400;
+sun.shadow.camera.left = sun.shadow.camera.bottom = -220;
+sun.shadow.camera.right = sun.shadow.camera.top = 220;
+sun.shadow.camera.far = 600;
 sun.shadow.bias = -0.001;
 scene.add(sun);
-
-const fill = new THREE.DirectionalLight(0xaaccff, 0.4);
-fill.position.set(-40, 30, -30);
+const fill = new THREE.DirectionalLight(0xaaccff, 0.38);
+fill.position.set(-60, 40, -40);
 scene.add(fill);
 
-// ── Materials ─────────────────────────────────────────────────
+// ═══════════════════════════════════════════════
+//  MATERIALS
+// ═══════════════════════════════════════════════
 const MAT = {
-  dirt:    new THREE.MeshLambertMaterial({ color: 0x7a5c3a }),
-  stone:   new THREE.MeshLambertMaterial({ color: 0xcecac3 }),
-  cobble:  new THREE.MeshLambertMaterial({ color: 0xb2aea8 }),
-  wallCol: new THREE.MeshLambertMaterial({ color: 0xc4bfb8 }),
-  path:    new THREE.MeshLambertMaterial({ color: 0xbcb7b0 }),
-  court:   new THREE.MeshLambertMaterial({ color: 0xe0dbd4 }),
-  water:   new THREE.MeshLambertMaterial({ color: 0x4488bb, transparent: true, opacity: 0.82 }),
-  trunk:   new THREE.MeshLambertMaterial({ color: 0x5a3a1a }),
-  leaf:    new THREE.MeshLambertMaterial({ color: 0x2d6e1e }),
-  leaf2:   new THREE.MeshLambertMaterial({ color: 0x3d9028 }),
-  rock:    new THREE.MeshLambertMaterial({ color: 0x6a5a50 }),
-  // Buildings
-  bWall:   new THREE.MeshLambertMaterial({ color: 0xd0ccc4 }),
-  bRoof:   new THREE.MeshLambertMaterial({ color: 0xb0aca6 }),
+  dirt:       new THREE.MeshLambertMaterial({ color: 0x7a5c3a }),
+  dirtOuter:  new THREE.MeshLambertMaterial({ color: 0x6a4e30 }),
+  stone:      new THREE.MeshLambertMaterial({ color: 0xcecac3 }),
+  cobble:     new THREE.MeshLambertMaterial({ color: 0xb2aea8 }),
+  wallCol:    new THREE.MeshLambertMaterial({ color: 0xc4bfb8 }),
+  path:       new THREE.MeshLambertMaterial({ color: 0xbcb7b0 }),
+  road:       new THREE.MeshLambertMaterial({ color: 0x888480 }),
+  court:      new THREE.MeshLambertMaterial({ color: 0xe0dbd4 }),
+  water:      new THREE.MeshLambertMaterial({ color: 0x4488bb, transparent: true, opacity: 0.82 }),
+  trunk:      new THREE.MeshLambertMaterial({ color: 0x5a3a1a }),
+  leaf:       new THREE.MeshLambertMaterial({ color: 0x2d6e1e }),
+  leaf2:      new THREE.MeshLambertMaterial({ color: 0x3d9028 }),
+  leaf3:      new THREE.MeshLambertMaterial({ color: 0x4aaa33 }),
+  rock:       new THREE.MeshLambertMaterial({ color: 0x6a5a50 }),
+  bWall:      new THREE.MeshLambertMaterial({ color: 0xd0ccc4 }),
+  bRoof:      new THREE.MeshLambertMaterial({ color: 0xb0aca6 }),
   bRoofGable: new THREE.MeshLambertMaterial({ color: 0xa8a49e }),
-  bFloor:  new THREE.MeshLambertMaterial({ color: 0xc8c4be }),
-  bpLine:  new THREE.LineBasicMaterial({ color: 0x2266ee }),
-  bpGlass: new THREE.MeshBasicMaterial({ color: 0x4499ff, transparent: true, opacity: 0.2, side: THREE.DoubleSide }),
-  // Player
-  pBody:   new THREE.MeshLambertMaterial({ color: 0x2255cc }),
-  pSkin:   new THREE.MeshLambertMaterial({ color: 0xffcc99 }),
-  pLegs:   new THREE.MeshLambertMaterial({ color: 0x334488 }),
+  bpLine:     new THREE.LineBasicMaterial({ color: 0x2266ee }),
+  bpGlass:    new THREE.MeshBasicMaterial({ color: 0x4499ff, transparent: true, opacity: 0.22, side: THREE.DoubleSide }),
+  // outer district buildings – slightly warmer tone
+  obWall:     new THREE.MeshLambertMaterial({ color: 0xcec8be }),
+  obRoof:     new THREE.MeshLambertMaterial({ color: 0xa09890 }),
+  obGable:    new THREE.MeshLambertMaterial({ color: 0x989088 }),
+  pBody:      new THREE.MeshLambertMaterial({ color: 0x2255cc }),
+  pSkin:      new THREE.MeshLambertMaterial({ color: 0xffcc99 }),
+  pLegs:      new THREE.MeshLambertMaterial({ color: 0x334488 }),
+  fence:      new THREE.MeshLambertMaterial({ color: 0x8a7a6a }),
+  // city materials
+  cityGround: new THREE.MeshLambertMaterial({ color: 0xb8b4ae }),
+  citySidewalk: new THREE.MeshLambertMaterial({ color: 0xd4d0ca }),
+  cityRoad:   new THREE.MeshLambertMaterial({ color: 0x706c68 }),
+  cityMark:   new THREE.MeshLambertMaterial({ color: 0xe8e4de }),
+  lampPost:   new THREE.MeshLambertMaterial({ color: 0x4a4a52 }),
+  lampGlow:   new THREE.MeshLambertMaterial({ color: 0xffeeaa, emissive: 0xffcc44, emissiveIntensity: 0.6 }),
+  cityWallA:  new THREE.MeshLambertMaterial({ color: 0xc8c0b4 }),
+  cityWallB:  new THREE.MeshLambertMaterial({ color: 0xb8b0a4 }),
+  cityWallC:  new THREE.MeshLambertMaterial({ color: 0xd4cec8 }),
+  cityRoofA:  new THREE.MeshLambertMaterial({ color: 0x8a6a5a }),
+  cityRoofB:  new THREE.MeshLambertMaterial({ color: 0x7a8a6a }),
+  cityRoofC:  new THREE.MeshLambertMaterial({ color: 0x6a7a8a }),
+  cityRoofD:  new THREE.MeshLambertMaterial({ color: 0x9a7a6a }),
+  cityGableA: new THREE.MeshLambertMaterial({ color: 0x7a5a4a }),
+  cityGableB: new THREE.MeshLambertMaterial({ color: 0x6a7a5a }),
+  cityGableC: new THREE.MeshLambertMaterial({ color: 0x5a6a7a }),
+  plaza:      new THREE.MeshLambertMaterial({ color: 0xc8c4bc }),
+  plazaAccent:new THREE.MeshLambertMaterial({ color: 0xe0dcd4 }),
+  pergola:    new THREE.MeshLambertMaterial({ color: 0xa89880 }),
+  market:     new THREE.MeshLambertMaterial({ color: 0xcc8844 }),
+  marketB:    new THREE.MeshLambertMaterial({ color: 0x88aacc }),
+  warehouse:  new THREE.MeshLambertMaterial({ color: 0xa0a898 }),
+  warehouseR: new THREE.MeshLambertMaterial({ color: 0x788070 }),
+  parkGrass:  new THREE.MeshLambertMaterial({ color: 0x4a8a3a }),
+  bench:      new THREE.MeshLambertMaterial({ color: 0x8a6a4a }),
+  perimWall:  new THREE.MeshLambertMaterial({ color: 0x9a9490 }),
+  perimTower: new THREE.MeshLambertMaterial({ color: 0x888280 }),
 };
 
-// ── Helpers ───────────────────────────────────────────────────
+// ═══════════════════════════════════════════════
+//  CORE HELPERS
+// ═══════════════════════════════════════════════
 const colliders = [];
 function addCol(x, z, w, d) {
-  colliders.push({ minX: x-w/2, maxX: x+w/2, minZ: z-d/2, maxZ: z+d/2 });
+  colliders.push({ minX: x - w/2, maxX: x + w/2, minZ: z - d/2, maxZ: z + d/2 });
 }
 
 function mkBox(w, h, d, mat, x, y, z, ry) {
-  const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
-  mesh.position.set(x, y, z);
-  if (ry) mesh.rotation.y = ry;
-  mesh.castShadow = true;
-  mesh.receiveShadow = true;
-  scene.add(mesh);
-  return mesh;
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+  m.position.set(x, y, z);
+  if (ry) m.rotation.y = ry;
+  m.castShadow = true; m.receiveShadow = true;
+  scene.add(m); return m;
 }
-
 function mkCyl(rt, rb, h, seg, mat, x, y, z) {
-  const mesh = new THREE.Mesh(new THREE.CylinderGeometry(rt, rb, h, seg), mat);
-  mesh.position.set(x, y, z);
-  mesh.castShadow = true;
-  mesh.receiveShadow = true;
-  scene.add(mesh);
-  return mesh;
+  const m = new THREE.Mesh(new THREE.CylinderGeometry(rt, rb, h, seg), mat);
+  m.position.set(x, y, z); m.castShadow = true; m.receiveShadow = true;
+  scene.add(m); return m;
 }
-
 function mkSphere(r, mat, x, y, z) {
-  const mesh = new THREE.Mesh(new THREE.SphereGeometry(r, 8, 6), mat);
-  mesh.position.set(x, y, z);
-  mesh.castShadow = true;
-  scene.add(mesh);
-  return mesh;
+  const m = new THREE.Mesh(new THREE.SphereGeometry(r, 8, 6), mat);
+  m.position.set(x, y, z); m.castShadow = true; scene.add(m); return m;
 }
-
 function edges(w, h, d, x, y, z, ry) {
-  const geo = new THREE.EdgesGeometry(new THREE.BoxGeometry(w, h, d));
-  const line = new THREE.LineSegments(geo, MAT.bpLine.clone());
-  line.position.set(x, y, z);
-  if (ry) line.rotation.y = ry;
-  scene.add(line);
-  return line;
+  const line = new THREE.LineSegments(
+    new THREE.EdgesGeometry(new THREE.BoxGeometry(w, h, d)), MAT.bpLine.clone()
+  );
+  line.position.set(x, y, z); if (ry) line.rotation.y = ry;
+  scene.add(line); return line;
 }
 
-// Gable roof using a triangular prism (CylinderGeometry trick)
-function mkGableRoof(w, d, peakH, x, yBase, z) {
-  // Use a custom BufferGeometry triangular prism
-  const hw = w / 2 + 0.4, hd = d / 2 + 0.3;
-  const verts = new Float32Array([
-    // front triangle
-    -hw, 0,  hd,
-     hw, 0,  hd,
-     0, peakH, hd,
-    // back triangle
-    -hw, 0, -hd,
-     hw, 0, -hd,
-     0, peakH, -hd,
-    // left slope
-    -hw, 0,  hd,
-    -hw, 0, -hd,
-     0, peakH, -hd,
-     0, peakH,  hd,
-    // right slope
-     hw, 0,  hd,
-     hw, 0, -hd,
-     0, peakH, -hd,
-     0, peakH,  hd,
-    // bottom-left
-    -hw, 0,  hd,
-    -hw, 0, -hd,
-    // bottom-right
-     hw, 0,  hd,
-     hw, 0, -hd,
+// ═══════════════════════════════════════════════
+//  GABLE ROOF (triangular prism)
+// ═══════════════════════════════════════════════
+function mkGable(w, d, peakH, x, yBase, z, wallMat) {
+  wallMat = wallMat || MAT.bRoofGable;
+  const hw = w/2 + 0.45, hd = d/2 + 0.35;
+  const v = new Float32Array([
+    -hw, 0,  hd,  hw, 0,  hd,  0, peakH,  hd,   // front
+    -hw, 0, -hd,  hw, 0, -hd,  0, peakH, -hd,   // back
+    -hw, 0,  hd, -hw, 0, -hd,  0, peakH, -hd,  0, peakH,  hd,  // left
+     hw, 0,  hd,  hw, 0, -hd,  0, peakH, -hd,  0, peakH,  hd,  // right
   ]);
-  const idx = [
-    0,1,2,       // front
-    3,5,4,       // back
-    6,7,8, 6,8,9, // left slope
-    10,13,12, 10,12,11, // right slope
-    0,3,6, 3,7,6, // left eave
-    1,10,4, 10,11,4, // right eave
-  ];
+  const idx = [0,1,2, 3,5,4, 6,7,8, 6,8,9, 10,13,12, 10,12,11];
   const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.BufferAttribute(verts, 3));
+  geo.setAttribute('position', new THREE.BufferAttribute(v, 3));
   geo.setIndex(idx);
   geo.computeVertexNormals();
-  const mesh = new THREE.Mesh(geo, MAT.bRoofGable);
-  mesh.position.set(x, yBase, z);
-  mesh.castShadow = true;
-  scene.add(mesh);
-
-  // Blueprint edges
-  const edgeGeo = new THREE.EdgesGeometry(geo);
-  const edgeLine = new THREE.LineSegments(edgeGeo, MAT.bpLine.clone());
-  edgeLine.position.set(x, yBase, z);
-  scene.add(edgeLine);
+  const mesh = new THREE.Mesh(geo, wallMat);
+  mesh.position.set(x, yBase, z); mesh.castShadow = true; scene.add(mesh);
+  const el = new THREE.LineSegments(new THREE.EdgesGeometry(geo), MAT.bpLine.clone());
+  el.position.set(x, yBase, z); scene.add(el);
 }
 
-// Full building constructor
-function building(x, z, w, d, h, opts = {}) {
-  const {
-    gable = false,
-    rooms = [],         // [{axis:'x'|'z', pct}] pct = 0-1 fraction across
-    wins  = [],         // [{face,pos,sw,sh}]
-    door  = null,       // {face, pos}
-  } = opts;
+// ═══════════════════════════════════════════════
+//  WINDOW + DOOR HELPERS
+// ═══════════════════════════════════════════════
+function mkWindow(bx, bz, bw, bd, bh, face, pos, sw, sh, wy) {
+  sw = sw || 2.0; sh = sh || 1.3; wy = wy !== undefined ? wy : bh * 0.6;
+  let wx, wz, wry;
+  if      (face==='n') { wx=bx+pos; wz=bz-bd/2-0.09; wry=0; }
+  else if (face==='s') { wx=bx+pos; wz=bz+bd/2+0.09; wry=0; }
+  else if (face==='w') { wx=bx-bw/2-0.09; wz=bz+pos; wry=Math.PI/2; }
+  else                 { wx=bx+bw/2+0.09; wz=bz+pos; wry=Math.PI/2; }
+  const pane = new THREE.Mesh(new THREE.PlaneGeometry(sw, sh), MAT.bpGlass.clone());
+  pane.position.set(wx, wy, wz); pane.rotation.y = wry; scene.add(pane);
+  edges(sw, sh, 0.06, wx, wy, wz, wry);
+  const pts = [
+    new THREE.Vector3(-sw/2,0,0), new THREE.Vector3(sw/2,0,0),
+    new THREE.Vector3(0,-sh/2,0), new THREE.Vector3(0,sh/2,0),
+  ];
+  const cl = new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(pts), MAT.bpLine.clone());
+  cl.position.set(wx, wy, wz); cl.rotation.y = wry; scene.add(cl);
+}
+function mkDoor(bx, bz, bw, bd, bh, face, pos, dw, dh) {
+  dw = dw || 2.2; dh = dh || bh * 0.62;
+  let dx, dz, dry;
+  if      (face==='n') { dx=bx+pos; dz=bz-bd/2-0.09; dry=0; }
+  else if (face==='s') { dx=bx+pos; dz=bz+bd/2+0.09; dry=0; }
+  else if (face==='w') { dx=bx-bw/2-0.09; dz=bz+pos; dry=Math.PI/2; }
+  else                 { dx=bx+bw/2+0.09; dz=bz+pos; dry=Math.PI/2; }
+  const dp = new THREE.Mesh(new THREE.PlaneGeometry(dw, dh), MAT.bpGlass.clone());
+  dp.position.set(dx, dh/2, dz); dp.rotation.y = dry; scene.add(dp);
+  edges(dw, dh, 0.06, dx, dh/2, dz, dry);
+}
+function posts(x, z, w, d, h) {
+  const hw=w/2, hd=d/2;
+  [[-hw,-hd],[hw,-hd],[hw,hd],[-hw,hd]].forEach(([ox,oz]) =>
+    mkCyl(0.2, 0.2, h, 6, MAT.cobble, x+ox, h/2, z+oz)
+  );
+}
 
-  // Solid walls
-  mkBox(w, h, d, MAT.bWall, x, h/2, z);
-  // Blueprint edges
+// ═══════════════════════════════════════════════
+//  BUILDING TYPES
+// ═══════════════════════════════════════════════
+
+// ── Type A: Rectangle house (1-2 rooms, gable or flat)
+function buildRect(x, z, w, d, h, opts) {
+  opts = opts || {};
+  const wm  = opts.wallMat  || MAT.bWall;
+  const rm  = opts.roofMat  || MAT.bRoof;
+  const gm  = opts.gableMat || MAT.bRoofGable;
+  mkBox(w, h, d, wm, x, h/2, z);
   edges(w, h, d, x, h/2, z);
-
-  // Roof
-  if (gable) {
-    mkGableRoof(w, d, h * 0.6, x, h, z);
+  if (opts.gable) {
+    mkGable(w, d, h*0.58, x, h, z, gm);
   } else {
-    mkBox(w + 0.4, 0.55, d + 0.4, MAT.bRoof, x, h + 0.28, z);
-    edges(w + 0.4, 0.55, d + 0.4, x, h + 0.28, z);
-    // Parapet top rim
-    edges(w + 1.0, 0.7, d + 1.0, x, h + 0.5, z);
+    mkBox(w+0.4, 0.55, d+0.4, rm, x, h+0.28, z);
+    edges(w+0.4, 0.55, d+0.4, x, h+0.28, z);
+    edges(w+1.0, 0.7,  d+1.0, x, h+0.5,  z);
   }
-
-  // Interior room dividers (blueprint lines only)
-  rooms.forEach(r => {
-    if (r.axis === 'x') {
-      const ox = -w/2 + w * (r.pct || 0.5);
-      edges(0.12, h - 0.3, d - 0.3, x + ox, h/2, z);
-    } else {
-      const oz = -d/2 + d * (r.pct || 0.5);
-      edges(w - 0.3, h - 0.3, 0.12, x, h/2, z + oz);
-    }
+  if (opts.rooms) opts.rooms.forEach(r => {
+    if (r.axis==='x') edges(0.12, h-0.3, d-0.3, x + (-w/2+w*r.pct), h/2, z);
+    else              edges(w-0.3, h-0.3, 0.12,  x, h/2, z + (-d/2+d*r.pct));
   });
-
-  // Windows
-  wins.forEach(win => {
-    const sw = win.sw || 2.0, sh = win.sh || 1.3;
-    const wy = win.wy !== undefined ? win.wy : h * 0.6;
-    let wx, wz, wry;
-    const p = win.pos || 0;
-    if      (win.face === 'n') { wx = x + p; wz = z - d/2 - 0.08; wry = 0; }
-    else if (win.face === 's') { wx = x + p; wz = z + d/2 + 0.08; wry = 0; }
-    else if (win.face === 'w') { wx = x - w/2 - 0.08; wz = z + p; wry = Math.PI/2; }
-    else                       { wx = x + w/2 + 0.08; wz = z + p; wry = Math.PI/2; }
-
-    const pane = new THREE.Mesh(new THREE.PlaneGeometry(sw, sh), MAT.bpGlass.clone());
-    pane.position.set(wx, wy, wz);
-    pane.rotation.y = wry;
-    scene.add(pane);
-    edges(sw, sh, 0.06, wx, wy, wz, wry);
-
-    // Cross divider lines
-    const pts = [
-      new THREE.Vector3(-sw/2, 0, 0), new THREE.Vector3(sw/2, 0, 0),
-      new THREE.Vector3(0, -sh/2, 0), new THREE.Vector3(0, sh/2, 0),
-    ];
-    const crossGeo = new THREE.BufferGeometry().setFromPoints(pts);
-    const crossLine = new THREE.LineSegments(crossGeo, MAT.bpLine.clone());
-    crossLine.position.set(wx, wy, wz);
-    crossLine.rotation.y = wry;
-    scene.add(crossLine);
-  });
-
-  // Door
-  if (door) {
-    const dw = door.dw || 2.2, dh = door.dh || h * 0.6;
-    let dx, dz, dry;
-    const p = door.pos || 0;
-    if      (door.face === 'n') { dx = x + p; dz = z - d/2 - 0.08; dry = 0; }
-    else if (door.face === 's') { dx = x + p; dz = z + d/2 + 0.08; dry = 0; }
-    else if (door.face === 'w') { dx = x - w/2 - 0.08; dz = z + p; dry = Math.PI/2; }
-    else                        { dx = x + w/2 + 0.08; dz = z + p; dry = Math.PI/2; }
-
-    const dpane = new THREE.Mesh(new THREE.PlaneGeometry(dw, dh), MAT.bpGlass.clone());
-    dpane.position.set(dx, dh/2, dz);
-    dpane.rotation.y = dry;
-    scene.add(dpane);
-    edges(dw, dh, 0.06, dx, dh/2, dz, dry);
-  }
-
-  // Corner posts
-  const hw = w/2, hd = d/2;
-  [[-hw,-hd],[hw,-hd],[hw,hd],[-hw,hd]].forEach(([ox,oz]) => {
-    mkCyl(0.2, 0.2, h, 6, MAT.cobble, x + ox, h/2, z + oz);
-  });
-
-  addCol(x, z, w + 0.5, d + 0.5);
+  if (opts.wins) opts.wins.forEach(wn =>
+    mkWindow(x, z, w, d, h, wn.face, wn.pos||0, wn.sw, wn.sh, wn.wy)
+  );
+  if (opts.door) mkDoor(x, z, w, d, h, opts.door.face, opts.door.pos||0, opts.door.dw, opts.door.dh);
+  posts(x, z, w, d, h);
+  addCol(x, z, w+0.5, d+0.5);
 }
 
-// ── WORLD ─────────────────────────────────────────────────────
+// ── Type B: L-shape house (two boxes joined)
+function buildL(x, z, w1, d1, w2, d2, h, corner, opts) {
+  opts = opts || {};
+  // corner: 'ne'|'nw'|'se'|'sw' — which corner the wing extends from
+  const wm = opts.wallMat || MAT.bWall;
+  const rm = opts.roofMat || MAT.bRoof;
+  // Main block at x,z
+  mkBox(w1, h, d1, wm, x, h/2, z);
+  edges(w1, h, d1, x, h/2, z);
+  mkBox(w1+0.4, 0.55, d1+0.4, rm, x, h+0.28, z);
+  edges(w1+0.4, 0.55, d1+0.4, x, h+0.28, z);
+  posts(x, z, w1, d1, h);
 
-// Ground
-mkBox(240, 1, 180, MAT.dirt, 0, -0.5, 0);
+  // Wing position
+  let wx = x, wz = z;
+  if (corner==='ne') { wx = x + w1/2 + w2/2;  wz = z - d1/2 + d2/2; }
+  if (corner==='nw') { wx = x - w1/2 - w2/2;  wz = z - d1/2 + d2/2; }
+  if (corner==='se') { wx = x + w1/2 + w2/2;  wz = z + d1/2 - d2/2; }
+  if (corner==='sw') { wx = x - w1/2 - w2/2;  wz = z + d1/2 - d2/2; }
+  mkBox(w2, h-0.5, d2, wm, wx, (h-0.5)/2, wz);
+  edges(w2, h-0.5, d2, wx, (h-0.5)/2, wz);
+  mkBox(w2+0.4, 0.55, d2+0.4, rm, wx, h-0.5+0.28, wz);
+  edges(w2+0.4, 0.55, d2+0.4, wx, h-0.5+0.28, wz);
+  posts(wx, wz, w2, d2, h-0.5);
 
-// Compound floor
+  if (opts.wins) opts.wins.forEach(wn => {
+    const bx2 = wn.wing ? wx : x;
+    const bz2 = wn.wing ? wz : z;
+    const bw2 = wn.wing ? w2 : w1;
+    const bd2 = wn.wing ? d2 : d1;
+    const bh2 = wn.wing ? h-0.5 : h;
+    mkWindow(bx2, bz2, bw2, bd2, bh2, wn.face, wn.pos||0, wn.sw, wn.sh, wn.wy);
+  });
+  if (opts.door) {
+    const df = opts.door;
+    mkDoor(x, z, w1, d1, h, df.face, df.pos||0, df.dw, df.dh);
+  }
+  addCol(x, z, w1+0.5, d1+0.5);
+  addCol(wx, wz, w2+0.5, d2+0.5);
+}
+
+// ── Type C: Watchtower (tall cylinder base + box top)
+function buildTower(x, z, r, h, opts) {
+  opts = opts || {};
+  const wm = opts.wallMat || MAT.bWall;
+  // Base cylinder
+  mkCyl(r, r+0.3, h, 8, wm, x, h/2, z);
+  // Top floor box
+  mkBox(r*2+1, 1.2, r*2+1, opts.roofMat||MAT.bRoof, x, h+0.6, z);
+  edges(r*2+1, 1.2, r*2+1, x, h+0.6, z);
+  // Battlement posts
+  for (let i=0; i<8; i++) {
+    const a = (i/8)*Math.PI*2;
+    mkBox(0.5, 1.5, 0.5, MAT.cobble, x+Math.cos(a)*(r+0.4), h+1.5, z+Math.sin(a)*(r+0.4));
+  }
+  // Ladder rungs (decorative)
+  for (let i=1; i<5; i++) {
+    mkBox(r*1.8, 0.15, 0.15, MAT.fence, x, i*(h/5), z);
+  }
+  // Blueprint lines
+  const eGeo = new THREE.EdgesGeometry(new THREE.CylinderGeometry(r, r+0.3, h, 8));
+  const el = new THREE.LineSegments(eGeo, MAT.bpLine.clone());
+  el.position.set(x, h/2, z); scene.add(el);
+  addCol(x, z, r*2+1, r*2+1);
+}
+
+// ── Type D: Small cabin (tiny 1-room gable)
+function buildCabin(x, z, opts) {
+  opts = opts || {};
+  const w=8, d=7, h=4.5;
+  const wm = opts.wallMat || MAT.bWall;
+  mkBox(w, h, d, wm, x, h/2, z);
+  edges(w, h, d, x, h/2, z);
+  mkGable(w, d, h*0.7, x, h, z, opts.gableMat||MAT.bRoofGable);
+  mkWindow(x, z, w, d, h, 'n',  1.5, 1.6, 1.1);
+  mkWindow(x, z, w, d, h, 'n', -1.5, 1.6, 1.1);
+  mkWindow(x, z, w, d, h, 'e',  0,   1.6, 1.1);
+  mkDoor(x, z, w, d, h, 's', 0, 2.0);
+  posts(x, z, w, d, h);
+  addCol(x, z, w+0.5, d+0.5);
+}
+
+// ── Type E: T-shape (main bar + forward wing)
+function buildT(x, z, w, d, wingW, wingD, h, opts) {
+  opts = opts || {};
+  const wm = opts.wallMat || MAT.bWall;
+  const rm = opts.roofMat || MAT.bRoof;
+  // Main bar
+  mkBox(w, h, d, wm, x, h/2, z);
+  edges(w, h, d, x, h/2, z);
+  mkBox(w+0.4, 0.55, d+0.4, rm, x, h+0.28, z);
+  edges(w+0.4, 0.55, d+0.4, x, h+0.28, z);
+  posts(x, z, w, d, h);
+  // Forward wing (south)
+  const wgz = z + d/2 + wingD/2;
+  mkBox(wingW, h-1, wingD, wm, x, (h-1)/2, wgz);
+  edges(wingW, h-1, wingD, x, (h-1)/2, wgz);
+  mkGable(wingW, wingD, (h-1)*0.6, x, h-1, wgz, opts.gableMat||MAT.bRoofGable);
+  posts(x, wgz, wingW, wingD, h-1);
+  if (opts.wins) opts.wins.forEach(wn => {
+    mkWindow(x, z, w, d, h, wn.face, wn.pos||0, wn.sw, wn.sh, wn.wy);
+  });
+  mkDoor(x, wgz, wingW, wingD, h-1, 's', 0, 2.2);
+  addCol(x, z, w+0.5, d+0.5);
+  addCol(x, wgz, wingW+0.5, wingD+0.5);
+}
+
+// ── Type F: Compound inner building (same as before, flat roof)
+function building(x, z, w, d, h, opts) {
+  opts = opts || {};
+  buildRect(x, z, w, d, h, {
+    gable: opts.gable,
+    rooms: opts.rooms,
+    wins:  opts.wins,
+    door:  opts.door,
+  });
+}
+
+// ═══════════════════════════════════════════════
+//  ROAD HELPER
+// ═══════════════════════════════════════════════
+function road(x, z, w, d) {
+  mkBox(w, 0.18, d, MAT.road, x, 0.28, z);
+  // dashed centre line
+  const dashCount = Math.floor(Math.max(w,d) / 6);
+  for (let i = 0; i < dashCount; i++) {
+    const t = -Math.max(w,d)/2 + i*6 + 2;
+    if (w > d) mkBox(3, 0.02, 0.25, MAT.court, x+t, 0.37, z);
+    else       mkBox(0.25, 0.02, 3, MAT.court, x, 0.37, z+t);
+  }
+}
+
+// ═══════════════════════════════════════════════
+//  FENCE ROW
+// ═══════════════════════════════════════════════
+function fenceRow(x1,z1,x2,z2) {
+  const len = Math.hypot(x2-x1,z2-z1);
+  const cx = (x1+x2)/2, cz = (z1+z2)/2;
+  const ry = Math.atan2(x2-x1,z2-z1);
+  const posts2 = Math.floor(len/3)+1;
+  for(let i=0;i<=posts2;i++){
+    const t=i/posts2;
+    mkBox(0.2,1.6,0.2,MAT.fence, x1+(x2-x1)*t, 0.8, z1+(z2-z1)*t);
+  }
+  mkBox(len,0.15,0.12,MAT.fence, cx, 1.5, cz, ry);
+  mkBox(len,0.15,0.12,MAT.fence, cx, 0.8, cz, ry);
+}
+
+// ═══════════════════════════════════════════════
+//  STREET LAMP HELPER
+// ═══════════════════════════════════════════════
+function streetLamp(x, z) {
+  mkBox(0.22, 7, 0.22, MAT.lampPost, x, 3.5, z);
+  mkBox(2.2, 0.18, 0.22, MAT.lampPost, x, 7.1, z);
+  mkBox(0.7, 0.45, 0.7, MAT.lampGlow, x+0.9, 6.9, z);
+  addCol(x, z, 0.6, 0.6);
+}
+
+// ═══════════════════════════════════════════════
+//  CITY ROAD HELPER (wider, with sidewalks)
+// ═══════════════════════════════════════════════
+function cityRoad(x, z, w, d) {
+  const horiz = w > d;
+  // Tarmac
+  mkBox(w, 0.22, d, MAT.cityRoad, x, 0.31, z);
+  // Sidewalks on both sides
+  if (horiz) {
+    mkBox(w, 0.18, 3.5, MAT.citySidewalk, x, 0.29, z - d/2 - 1.75);
+    mkBox(w, 0.18, 3.5, MAT.citySidewalk, x, 0.29, z + d/2 + 1.75);
+  } else {
+    mkBox(3.5, 0.18, d, MAT.citySidewalk, x - w/2 - 1.75, 0.29, z);
+    mkBox(3.5, 0.18, d, MAT.citySidewalk, x + w/2 + 1.75, 0.29, z);
+  }
+  // Dashed centre line
+  const dashCount = Math.floor(Math.max(w,d) / 6);
+  for (let i = 0; i < dashCount; i++) {
+    const t = -Math.max(w,d)/2 + i*6 + 2;
+    if (horiz) mkBox(3, 0.02, 0.22, MAT.cityMark, x+t, 0.43, z);
+    else       mkBox(0.22, 0.02, 3,  MAT.cityMark, x, 0.43, z+t);
+  }
+}
+
+// ═══════════════════════════════════════════════
+//  WORLD – TERRAIN
+// ═══════════════════════════════════════════════
+mkBox(600, 1, 600, MAT.dirtOuter, 0, -0.5, 0);   // far ground
+// City paved ground covering outer zones
+mkBox(280, 0.28, 280, MAT.cityGround, 0, 0.14, 0);
+mkBox(260, 0.3,  200, MAT.dirt,       0, 0.15, 0);  // inner district ground (on top)
+
+// ═══════════════════════════════════════════════
+//  CITY ROAD NETWORK
+// ═══════════════════════════════════════════════
+// Main N-S boulevard
+cityRoad(  0, 0, 13, 280);
+// Main E-W boulevard
+cityRoad(  0, 0, 280, 13);
+// Secondary N-S at ±68
+cityRoad( 68, 0, 10, 280);
+cityRoad(-68, 0, 10, 280);
+// Secondary E-W at ±68
+cityRoad(  0, 68, 280, 10);
+cityRoad(  0,-68, 280, 10);
+// District cross-streets (N/S sectors)
+cityRoad(-34,-95, 10, 60);
+cityRoad( 34,-95, 10, 60);
+cityRoad(-34, 95, 10, 60);
+cityRoad( 34, 95, 10, 60);
+// District cross-streets (E/W sectors)
+cityRoad(-95,-34, 60, 10);
+cityRoad(-95, 34, 60, 10);
+cityRoad( 95,-34, 60, 10);
+cityRoad( 95, 34, 60, 10);
+
+// Intersection plazas (road crossings)
+[[ 68, 68],[-68, 68],[ 68,-68],[-68,-68],
+ [  0, 68],[  0,-68],[ 68,  0],[-68,  0]].forEach(([ix,iz]) => {
+  mkBox(17, 0.24, 17, MAT.plazaAccent, ix, 0.32, iz);
+});
+
+// ═══════════════════════════════════════════════
+//  ORIGINAL COMPOUND (inner core – unchanged)
+// ═══════════════════════════════════════════════
 mkBox(106, 0.4, 82, MAT.stone, 0, 0.2, 0);
 
-// Perimeter walls with gate gaps
-const WH = 4.5, WT = 2.2;
-mkBox(37, WH, WT, MAT.wallCol, -28, WH/2, -41); addCol(-28, -41, 37, WT);
-mkBox(37, WH, WT, MAT.wallCol,  28, WH/2, -41); addCol( 28, -41, 37, WT);
-mkBox(37, WH, WT, MAT.wallCol, -28, WH/2,  41); addCol(-28,  41, 37, WT);
-mkBox(37, WH, WT, MAT.wallCol,  28, WH/2,  41); addCol( 28,  41, 37, WT);
-mkBox(WT, WH, 26, MAT.wallCol, -53, WH/2, -16); addCol(-53, -16, WT, 26);
-mkBox(WT, WH, 26, MAT.wallCol, -53, WH/2,  16); addCol(-53,  16, WT, 26);
-mkBox(WT, WH, 26, MAT.wallCol,  53, WH/2, -16); addCol( 53, -16, WT, 26);
-mkBox(WT, WH, 26, MAT.wallCol,  53, WH/2,  16); addCol( 53,  16, WT, 26);
-
-// Corner towers
-[[-53,-41],[53,-41],[-53,41],[53,41]].forEach(([cx,cz]) => {
-  mkBox(4.5, WH + 3, 4.5, MAT.cobble, cx, (WH+3)/2, cz);
-  addCol(cx, cz, 4.5, 4.5);
+const WH=4.5, WT=2.2;
+mkBox(37,WH,WT,MAT.wallCol,-28,WH/2,-41); addCol(-28,-41,37,WT);
+mkBox(37,WH,WT,MAT.wallCol, 28,WH/2,-41); addCol( 28,-41,37,WT);
+mkBox(37,WH,WT,MAT.wallCol,-28,WH/2, 41); addCol(-28, 41,37,WT);
+mkBox(37,WH,WT,MAT.wallCol, 28,WH/2, 41); addCol( 28, 41,37,WT);
+mkBox(WT,WH,26,MAT.wallCol,-53,WH/2,-16); addCol(-53,-16,WT,26);
+mkBox(WT,WH,26,MAT.wallCol,-53,WH/2, 16); addCol(-53, 16,WT,26);
+mkBox(WT,WH,26,MAT.wallCol, 53,WH/2,-16); addCol( 53,-16,WT,26);
+mkBox(WT,WH,26,MAT.wallCol, 53,WH/2, 16); addCol( 53, 16,WT,26);
+[[-53,-41],[53,-41],[-53,41],[53,41]].forEach(([cx,cz])=>{
+  mkBox(4.5,WH+3,4.5,MAT.cobble,cx,(WH+3)/2,cz); addCol(cx,cz,4.5,4.5);
 });
 
 // Paths
-mkBox(9, 0.3, 22, MAT.path,  0, 0.35, -30);
-mkBox(9, 0.3, 22, MAT.path,  0, 0.35,  30);
-mkBox(24, 0.3, 9, MAT.path, -32, 0.35,  0);
-mkBox(24, 0.3, 9, MAT.path,  32, 0.35,  0);
-mkBox(9,  0.3,  9, MAT.path,  0, 0.35,   0);
+mkBox(9,0.3,22,MAT.path,  0,0.35,-30);
+mkBox(9,0.3,22,MAT.path,  0,0.35, 30);
+mkBox(24,0.3,9,MAT.path,-32,0.35,  0);
+mkBox(24,0.3,9,MAT.path, 32,0.35,  0);
+mkBox(9,0.3,9, MAT.path,  0,0.35,  0);
 
-// Courtyard platform
-mkBox(34, 0.8, 26, MAT.cobble, 0, 0.5, 0);
-mkBox(30, 0.4, 22, MAT.court,  0, 0.9, 0);
+// Courtyard
+mkBox(34,0.8,26,MAT.cobble, 0,0.5,0);
+mkBox(30,0.4,22,MAT.court,  0,0.9,0);
 
 // Fountain
-mkCyl(4.2, 4.8, 0.9, 16, MAT.cobble, 0, 1.7, 0);
-mkCyl(3.6, 3.6, 0.3, 16, MAT.water,  0, 2.05, 0);
-mkCyl(0.3, 0.4, 3.0, 8,  MAT.cobble, 0, 3.15, 0);
-mkCyl(1.5, 0.4, 0.5, 12, MAT.cobble, 0, 4.65, 0);
-addCol(0, 0, 10, 10);
+mkCyl(4.2,4.8,0.9,16,MAT.cobble,0,1.7,0);
+mkCyl(3.6,3.6,0.3,16,MAT.water, 0,2.05,0);
+mkCyl(0.3,0.4,3.0,8, MAT.cobble,0,3.15,0);
+mkCyl(1.5,0.4,0.5,12,MAT.cobble,0,4.65,0);
+addCol(0,0,10,10);
 
-// ── BUILDINGS (matching reference map) ────────────────────────
-
-// TOP-LEFT: large warehouse
-building(-30, -26, 17, 13, 6.5, {
-  rooms: [{axis:'x', pct:0.45}],
-  wins: [
-    {face:'n', pos:-4, sw:3,  sh:1.4},
-    {face:'n', pos: 2, sw:3,  sh:1.4},
-    {face:'w', pos:-2, sw:2.5,sh:1.4},
-    {face:'w', pos: 3, sw:2.5,sh:1.4},
-  ],
-  door: {face:'s', pos:0},
+// ── INNER COMPOUND BUILDINGS ──────────────────
+building(-30,-26,17,13,6.5,{
+  rooms:[{axis:'x',pct:0.45}],
+  wins:[{face:'n',pos:-4,sw:3,sh:1.4},{face:'n',pos:2,sw:3,sh:1.4},{face:'w',pos:-2,sw:2.5,sh:1.4},{face:'w',pos:3,sw:2.5,sh:1.4}],
+  door:{face:'s',pos:0},
+});
+building(-4,-30,9,8,5.5,{ gable:true,
+  wins:[{face:'n',pos:-1.5,sw:2,sh:1.2},{face:'n',pos:1.5,sw:2,sh:1.2}],
+  door:{face:'s',pos:0,dw:2.2},
+});
+building(29,-25,19,11,6.5,{
+  rooms:[{axis:'z',pct:0.45},{axis:'x',pct:0.6}],
+  wins:[{face:'n',pos:-6,sw:2.5,sh:1.4},{face:'n',pos:0,sw:2.5,sh:1.4},{face:'n',pos:6,sw:2.5,sh:1.4},{face:'e',pos:-2,sw:2,sh:1.4},{face:'e',pos:2,sw:2,sh:1.4}],
+  door:{face:'s',pos:-5},
+});
+building(25,-15,10,6,5,{
+  wins:[{face:'w',pos:0,sw:2,sh:1.2}], door:{face:'s',pos:0,dw:2},
+});
+building(-38,-10,12,11,6,{
+  rooms:[{axis:'x',pct:0.5}],
+  wins:[{face:'n',pos:-2.5,sw:2.2,sh:1.3},{face:'n',pos:2,sw:2.2,sh:1.3},{face:'w',pos:0,sw:2.2,sh:1.3}],
+  door:{face:'e',pos:0,dw:2.2},
+});
+building(-38,10,12,11,6,{
+  rooms:[{axis:'x',pct:0.4}],
+  wins:[{face:'s',pos:-2.5,sw:2.2,sh:1.3},{face:'s',pos:2,sw:2.2,sh:1.3},{face:'w',pos:0,sw:2.2,sh:1.3}],
+  door:{face:'e',pos:0,dw:2.2},
+});
+building(38,-10,13,11,6,{
+  rooms:[{axis:'x',pct:0.55},{axis:'z',pct:0.45}],
+  wins:[{face:'n',pos:-3,sw:2.2,sh:1.3},{face:'n',pos:2,sw:2.2,sh:1.3},{face:'e',pos:0,sw:2.2,sh:1.3}],
+  door:{face:'w',pos:0,dw:2.2},
+});
+building(38,10,13,11,6,{
+  rooms:[{axis:'x',pct:0.4}],
+  wins:[{face:'s',pos:-3,sw:2.2,sh:1.3},{face:'s',pos:2,sw:2.2,sh:1.3},{face:'e',pos:0,sw:2.2,sh:1.3}],
+  door:{face:'w',pos:0,dw:2.2},
+});
+building(-28,26,17,12,6.5,{
+  rooms:[{axis:'x',pct:0.45},{axis:'z',pct:0.5}],
+  wins:[{face:'s',pos:-4,sw:2.5,sh:1.4},{face:'s',pos:1,sw:2.5,sh:1.4},{face:'w',pos:-1,sw:2,sh:1.4},{face:'w',pos:3,sw:2,sh:1.4}],
+  door:{face:'n',pos:0},
+});
+building(5,29,9,8,5.5,{ gable:true,
+  wins:[{face:'s',pos:-1.5,sw:2,sh:1.2},{face:'s',pos:1.5,sw:2,sh:1.2}],
+  door:{face:'n',pos:0,dw:2.2},
+});
+building(30,26,19,12,6.5,{
+  rooms:[{axis:'z',pct:0.4},{axis:'x',pct:0.6}],
+  wins:[{face:'s',pos:-5,sw:2.5,sh:1.4},{face:'s',pos:0,sw:2.5,sh:1.4},{face:'s',pos:5,sw:2.5,sh:1.4},{face:'e',pos:-2,sw:2,sh:1.4},{face:'e',pos:2,sw:2,sh:1.4}],
+  door:{face:'n',pos:-5},
 });
 
-// TOP-CENTER: gatehouse with gable roof
-building(-4, -30, 9, 8, 5.5, {
-  gable: true,
-  wins: [
-    {face:'n', pos:-1.5, sw:2, sh:1.2},
-    {face:'n', pos: 1.5, sw:2, sh:1.2},
-  ],
-  door: {face:'s', pos:0, dw:2.2},
+// ═══════════════════════════════════════════════
+//  PERIMETER CITY WALL
+// ═══════════════════════════════════════════════
+const PW = 130, PWH = 5.5, PWT = 2.8;
+// N wall (gap for N road)
+mkBox(56,PWH,PWT,MAT.perimWall,-56,PWH/2,-PW); addCol(-56,-PW,56,PWT);
+mkBox(56,PWH,PWT,MAT.perimWall, 56,PWH/2,-PW); addCol( 56,-PW,56,PWT);
+// S wall
+mkBox(56,PWH,PWT,MAT.perimWall,-56,PWH/2, PW); addCol(-56, PW,56,PWT);
+mkBox(56,PWH,PWT,MAT.perimWall, 56,PWH/2, PW); addCol( 56, PW,56,PWT);
+// W wall (gap for W road)
+mkBox(PWT,PWH,56,MAT.perimWall,-PW,PWH/2,-56); addCol(-PW,-56,PWT,56);
+mkBox(PWT,PWH,56,MAT.perimWall,-PW,PWH/2, 56); addCol(-PW, 56,PWT,56);
+// E wall
+mkBox(PWT,PWH,56,MAT.perimWall, PW,PWH/2,-56); addCol( PW,-56,PWT,56);
+mkBox(PWT,PWH,56,MAT.perimWall, PW,PWH/2, 56); addCol( PW, 56,PWT,56);
+// Corner towers
+[[-PW,-PW],[PW,-PW],[-PW,PW],[PW,PW]].forEach(([cx,cz])=>{
+  mkBox(8,PWH+3,8,MAT.perimTower,cx,(PWH+3)/2,cz); addCol(cx,cz,8,8);
+  mkBox(9,1.4,9,MAT.perimWall,cx,PWH+3.7,cz);
+  // Battlements
+  for(let i=0;i<4;i++){
+    const a=(i/4)*Math.PI*2+Math.PI/4;
+    mkBox(1.2,2,1.2,MAT.perimWall,cx+Math.cos(a)*3.5,PWH+4.5,cz+Math.sin(a)*3.5);
+  }
+});
+// Gate arches on main roads
+[[ 0,-PW,'z'],[ 0,PW,'z'],[-PW,0,'x'],[PW,0,'x']].forEach(([gx,gz,ax])=>{
+  if(ax==='z'){
+    mkBox(5,PWH+2,PWT,MAT.perimTower,gx-9,  (PWH+2)/2,gz); addCol(gx-9,gz,5,PWT);
+    mkBox(5,PWH+2,PWT,MAT.perimTower,gx+9,  (PWH+2)/2,gz); addCol(gx+9,gz,5,PWT);
+    mkBox(20,2.2,PWT+0.5,MAT.perimWall,gx, PWH+2,(gz>0?gz-0.3:gz+0.3));
+  } else {
+    mkBox(PWT,PWH+2,5,MAT.perimTower,gx,(PWH+2)/2,gz-9); addCol(gx,gz-9,PWT,5);
+    mkBox(PWT,PWH+2,5,MAT.perimTower,gx,(PWH+2)/2,gz+9); addCol(gx,gz+9,PWT,5);
+    mkBox(PWT+0.5,2.2,20,MAT.perimWall,(gx>0?gx-0.3:gx+0.3),PWH+2,gz);
+  }
 });
 
-// TOP-RIGHT: large L-shape (main block)
-building(29, -25, 19, 11, 6.5, {
-  rooms: [{axis:'z', pct:0.45}, {axis:'x', pct:0.6}],
-  wins: [
-    {face:'n', pos:-6, sw:2.5, sh:1.4},
-    {face:'n', pos: 0, sw:2.5, sh:1.4},
-    {face:'n', pos: 6, sw:2.5, sh:1.4},
-    {face:'e', pos:-2, sw:2,   sh:1.4},
-    {face:'e', pos: 2, sw:2,   sh:1.4},
-  ],
-  door: {face:'s', pos:-5},
+// ═══════════════════════════════════════════════
+//  NORTH DISTRICT – RESIDENTIAL  (z: -75 to -125)
+// ═══════════════════════════════════════════════
+// Block paving
+mkBox(120,0.22,50,MAT.citySidewalk,-5,0.31,-97);
+
+// Row A – West block (x: -110 to -40, z: -78 to -90)
+buildRect(-100,-83, 13,9, 5.5,{ gable:true, wallMat:MAT.cityWallA, roofMat:MAT.cityRoofA, gableMat:MAT.cityGableA,
+  rooms:[{axis:'x',pct:0.5}],
+  wins:[{face:'s',pos:-3,sw:2,sh:1.2},{face:'s',pos:3,sw:2,sh:1.2},{face:'w',pos:0,sw:1.8,sh:1.2}],
+  door:{face:'n',pos:0},
 });
-// TOP-RIGHT annex
-building(25, -15, 10, 6, 5, {
-  wins: [{face:'w', pos:0, sw:2, sh:1.2}],
-  door: {face:'s', pos:0, dw:2},
+buildL(-80,-82, 11,8, 6,6, 5.5,'nw',{ wallMat:MAT.cityWallB, roofMat:MAT.cityRoofB,
+  wins:[{face:'s',pos:-2,sw:2,sh:1.1},{face:'e',pos:0,sw:1.8,sh:1.1},{face:'n',wing:true,pos:0,sw:1.8,sh:1.1}],
+  door:{face:'s',pos:2,dw:2},
+});
+buildRect(-58,-84, 10,8, 5,{ gable:true, wallMat:MAT.cityWallC, roofMat:MAT.cityRoofC, gableMat:MAT.cityGableC,
+  wins:[{face:'s',pos:-2,sw:1.8,sh:1.1},{face:'s',pos:2,sw:1.8,sh:1.1}],
+  door:{face:'n',pos:0,dw:2},
 });
 
-// LEFT MID-UPPER
-building(-38, -10, 12, 11, 6, {
-  rooms: [{axis:'x', pct:0.5}],
-  wins: [
-    {face:'n', pos:-2.5, sw:2.2, sh:1.3},
-    {face:'n', pos: 2,   sw:2.2, sh:1.3},
-    {face:'w', pos: 0,   sw:2.2, sh:1.3},
-  ],
-  door: {face:'e', pos:0, dw:2.2},
+// Row A – East block (x: +30 to +110, z: -78 to -90)
+buildRect(45,-83, 12,9, 5.5,{ gable:true, wallMat:MAT.cityWallB, roofMat:MAT.cityRoofB, gableMat:MAT.cityGableB,
+  rooms:[{axis:'x',pct:0.5}],
+  wins:[{face:'s',pos:-2.5,sw:2,sh:1.2},{face:'s',pos:2.5,sw:2,sh:1.2},{face:'e',pos:0,sw:1.8,sh:1.2}],
+  door:{face:'n',pos:0},
+});
+buildT(75,-82, 14,9, 7,6, 5.5,{ wallMat:MAT.cityWallA, roofMat:MAT.cityRoofA, gableMat:MAT.cityGableA,
+  wins:[{face:'n',pos:-3,sw:2,sh:1.2},{face:'n',pos:3,sw:2,sh:1.2},{face:'e',pos:0,sw:1.8,sh:1.2}],
+});
+buildRect(105,-83, 11,8, 5,{ gable:true, wallMat:MAT.cityWallC, roofMat:MAT.cityRoofC, gableMat:MAT.cityGableC,
+  wins:[{face:'s',pos:-2,sw:1.8,sh:1.1},{face:'s',pos:2,sw:1.8,sh:1.1},{face:'w',pos:0,sw:1.6,sh:1.1}],
+  door:{face:'n',pos:0},
 });
 
-// LEFT MID-LOWER
-building(-38, 10, 12, 11, 6, {
-  rooms: [{axis:'x', pct:0.4}],
-  wins: [
-    {face:'s', pos:-2.5, sw:2.2, sh:1.3},
-    {face:'s', pos: 2,   sw:2.2, sh:1.3},
-    {face:'w', pos: 0,   sw:2.2, sh:1.3},
-  ],
-  door: {face:'e', pos:0, dw:2.2},
+// Row B – deeper (z: -100 to -115)
+buildCabin(-100,-108,{ wallMat:MAT.cityWallA, gableMat:MAT.cityGableA });
+buildL(-75,-107, 12,9, 7,7, 5.5,'ne',{ wallMat:MAT.cityWallB, roofMat:MAT.cityRoofB,
+  wins:[{face:'s',pos:-2,sw:2,sh:1.1},{face:'e',wing:true,pos:0,sw:1.8,sh:1.1}],
+  door:{face:'s',pos:2,dw:2},
+});
+buildRect(-45,-108, 13,9, 6,{ wallMat:MAT.cityWallC, roofMat:MAT.cityRoofC,
+  rooms:[{axis:'x',pct:0.45}],
+  wins:[{face:'s',pos:-3,sw:2,sh:1.2},{face:'s',pos:3,sw:2,sh:1.2}],
+  door:{face:'n',pos:0},
+});
+buildRect(20,-108, 10,8, 5,{ gable:true, wallMat:MAT.cityWallA, roofMat:MAT.cityRoofA, gableMat:MAT.cityGableA,
+  wins:[{face:'s',pos:-2,sw:1.8,sh:1.1},{face:'s',pos:2,sw:1.8,sh:1.1}],
+  door:{face:'n',pos:0},
+});
+buildRect(55,-107, 14,10, 6,{ wallMat:MAT.cityWallB, roofMat:MAT.cityRoofB,
+  rooms:[{axis:'z',pct:0.5}],
+  wins:[{face:'s',pos:-3,sw:2,sh:1.2},{face:'s',pos:3,sw:2,sh:1.2},{face:'e',pos:0,sw:1.8,sh:1.2}],
+  door:{face:'n',pos:0},
+});
+buildCabin(95,-108,{ wallMat:MAT.cityWallC, gableMat:MAT.cityGableC });
+
+// North small park (between rows, near centre road)
+mkBox(18,0.22,12,MAT.parkGrass, -5,-91,0.31);
+[[-10,-88],[-5,-93],[0,-89],[5,-94]].forEach(([tx,tz])=>tree(tx,tz,0.7));
+// Park benches
+mkBox(3,0.5,0.8,MAT.bench,-8,-91,0.65); mkBox(3,0.5,0.8,MAT.bench,-2,-91,0.65);
+// Lamp posts along N main road
+[-120,-100,-82,-72].forEach(z=>{ streetLamp(-8,z); streetLamp(8,z); });
+// Lamps along district streets
+[-85,-100,-115].forEach(z=>{ streetLamp(-39,z); streetLamp(-31,z); streetLamp(29,z); streetLamp(39,z); });
+
+// ═══════════════════════════════════════════════
+//  SOUTH DISTRICT – COMMERCIAL/MARKET  (z: +75 to +125)
+// ═══════════════════════════════════════════════
+mkBox(130,0.22,55,MAT.citySidewalk, 0,0.31,97);
+
+// Central market plaza
+mkBox(38,0.3,24,MAT.plazaAccent, 0,0.42,88);
+mkBox(34,0.18,20,MAT.plaza,       0,0.52,88);
+// Pergola frame over plaza
+mkBox(34,0.4,1.2,MAT.pergola, 0,7.4,80); mkBox(34,0.4,1.2,MAT.pergola, 0,7.4,96);
+mkBox(1.2,7.4,1.2,MAT.pergola,-16,3.7,80); mkBox(1.2,7.4,1.2,MAT.pergola,16,3.7,80);
+mkBox(1.2,7.4,1.2,MAT.pergola,-16,3.7,96); mkBox(1.2,7.4,1.2,MAT.pergola,16,3.7,96);
+mkBox(1.2,0.4,18,MAT.pergola,-16,7.4,88); mkBox(1.2,0.4,18,MAT.pergola,16,7.4,88);
+// Market stalls (coloured awnings)
+[[-14,84],[0,84],[14,84],[-14,92],[0,92],[14,92]].forEach(([sx,sz],i)=>{
+  mkBox(7,0.3,5,i%2===0?MAT.market:MAT.marketB, sx,3.8,sz);
+  mkBox(7,3,0.25,MAT.obWall, sx,1.5,sz-2.5);
+  mkBox(0.3,3,5,MAT.cobble, sx-3.5,1.5,sz);
+  mkBox(0.3,3,5,MAT.cobble, sx+3.5,1.5,sz);
+});
+// Fountain in plaza
+mkCyl(3.0,3.5,0.7,12,MAT.cobble, 0,1.55,88);
+mkCyl(2.5,2.5,0.25,12,MAT.water, 0,1.85,88);
+mkCyl(0.22,0.3,2.2,8,MAT.cobble, 0,2.9,88);
+mkCyl(1.1,0.3,0.4,10,MAT.cobble, 0,4.0,88);
+addCol(0,88,7,7);
+
+// Large civic buildings flanking plaza
+buildRect(-42,82, 18,12, 7,{ wallMat:MAT.cityWallA, roofMat:MAT.cityRoofD,
+  rooms:[{axis:'x',pct:0.4},{axis:'x',pct:0.72}],
+  wins:[{face:'e',pos:-3,sw:2.5,sh:1.4},{face:'e',pos:2,sw:2.5,sh:1.4},{face:'n',pos:-4,sw:2.2,sh:1.4},{face:'n',pos:4,sw:2.2,sh:1.4}],
+  door:{face:'e',pos:0,dw:2.5},
+});
+buildRect(42,82, 18,12, 7,{ wallMat:MAT.cityWallB, roofMat:MAT.cityRoofC,
+  rooms:[{axis:'x',pct:0.4},{axis:'x',pct:0.72}],
+  wins:[{face:'w',pos:-3,sw:2.5,sh:1.4},{face:'w',pos:2,sw:2.5,sh:1.4},{face:'n',pos:-4,sw:2.2,sh:1.4},{face:'n',pos:4,sw:2.2,sh:1.4}],
+  door:{face:'w',pos:0,dw:2.5},
 });
 
-// RIGHT MID-UPPER
-building(38, -10, 13, 11, 6, {
-  rooms: [{axis:'x', pct:0.55}, {axis:'z', pct:0.45}],
-  wins: [
-    {face:'n', pos:-3, sw:2.2, sh:1.3},
-    {face:'n', pos: 2, sw:2.2, sh:1.3},
-    {face:'e', pos: 0, sw:2.2, sh:1.3},
-  ],
-  door: {face:'w', pos:0, dw:2.2},
+// South back row buildings
+buildT(-90,100, 16,10, 8,7, 6,{ wallMat:MAT.cityWallC, roofMat:MAT.cityRoofB, gableMat:MAT.cityGableB,
+  wins:[{face:'w',pos:-3,sw:2.2,sh:1.3},{face:'w',pos:3,sw:2.2,sh:1.3},{face:'n',pos:0,sw:2,sh:1.3}],
+});
+buildL(-55,103, 12,9, 7,7, 5.5,'nw',{ wallMat:MAT.cityWallA, roofMat:MAT.cityRoofA,
+  wins:[{face:'s',pos:-2,sw:2,sh:1.1},{face:'w',pos:0,sw:1.8,sh:1.1}],
+  door:{face:'n',pos:0,dw:2},
+});
+buildRect(-20,105, 13,9, 6,{ gable:true, wallMat:MAT.cityWallB, roofMat:MAT.cityRoofB, gableMat:MAT.cityGableB,
+  wins:[{face:'s',pos:-2.5,sw:2,sh:1.2},{face:'s',pos:2.5,sw:2,sh:1.2}],
+  door:{face:'n',pos:0},
+});
+buildRect(20,105, 13,9, 6,{ gable:true, wallMat:MAT.cityWallC, roofMat:MAT.cityRoofC, gableMat:MAT.cityGableC,
+  wins:[{face:'s',pos:-2.5,sw:2,sh:1.2},{face:'s',pos:2.5,sw:2,sh:1.2}],
+  door:{face:'n',pos:0},
+});
+buildL(55,103, 12,9, 7,7, 5.5,'ne',{ wallMat:MAT.cityWallA, roofMat:MAT.cityRoofD,
+  wins:[{face:'s',pos:-2,sw:2,sh:1.1},{face:'e',pos:0,sw:1.8,sh:1.1}],
+  door:{face:'n',pos:0,dw:2},
+});
+buildT(90,100, 16,10, 8,7, 6,{ wallMat:MAT.cityWallB, roofMat:MAT.cityRoofA, gableMat:MAT.cityGableA,
+  wins:[{face:'e',pos:-3,sw:2.2,sh:1.3},{face:'e',pos:3,sw:2.2,sh:1.3},{face:'n',pos:0,sw:2,sh:1.3}],
 });
 
-// RIGHT MID-LOWER
-building(38, 10, 13, 11, 6, {
-  rooms: [{axis:'x', pct:0.4}],
-  wins: [
-    {face:'s', pos:-3, sw:2.2, sh:1.3},
-    {face:'s', pos: 2, sw:2.2, sh:1.3},
-    {face:'e', pos: 0, sw:2.2, sh:1.3},
-  ],
-  door: {face:'w', pos:0, dw:2.2},
-});
+// Plaza trees + lamps
+[[-18,84],[-18,92],[18,84],[18,92]].forEach(([tx,tz])=>tree(tx,tz,0.75));
+[72,82,100,110,120].forEach(z=>{ streetLamp(-8,z); streetLamp(8,z); });
+[-90,-55,-20,20,55,90].forEach(x=>{ streetLamp(x,75); streetLamp(x,115); });
 
-// BOTTOM-LEFT: large block
-building(-28, 26, 17, 12, 6.5, {
-  rooms: [{axis:'x', pct:0.45}, {axis:'z', pct:0.5}],
-  wins: [
-    {face:'s', pos:-4, sw:2.5, sh:1.4},
-    {face:'s', pos: 1, sw:2.5, sh:1.4},
-    {face:'w', pos:-1, sw:2,   sh:1.4},
-    {face:'w', pos: 3, sw:2,   sh:1.4},
-  ],
-  door: {face:'n', pos:0},
-});
+// ═══════════════════════════════════════════════
+//  WEST DISTRICT – MIXED RESIDENTIAL + PARK  (x: -75 to -125)
+// ═══════════════════════════════════════════════
+mkBox(55,0.22,130,MAT.citySidewalk,-97,0.31,0);
 
-// BOTTOM-CENTER: gatehouse with gable roof
-building(5, 29, 9, 8, 5.5, {
-  gable: true,
-  wins: [
-    {face:'s', pos:-1.5, sw:2, sh:1.2},
-    {face:'s', pos: 1.5, sw:2, sh:1.2},
-  ],
-  door: {face:'n', pos:0, dw:2.2},
-});
+// Central park (x: -78 to -118, z: -25 to +25)
+mkBox(36,0.28,44,MAT.parkGrass,-98,0.42,0);
+mkBox(3,0.3,44,MAT.citySidewalk,-81,0.43,0);
+mkBox(3,0.3,44,MAT.citySidewalk,-115,0.43,0);
+mkBox(36,0.3,3,MAT.citySidewalk,-98,0.43,-22); mkBox(36,0.3,3,MAT.citySidewalk,-98,0.43,22);
+// Park paths (cross)
+mkBox(36,0.18,2.5,MAT.path,-98,0.55,0); mkBox(2.5,0.18,44,MAT.path,-98,0.55,0);
+// Park fountain / centrepiece
+mkCyl(2.5,2.8,0.6,10,MAT.cobble,-98,1.5,0);
+mkCyl(2.0,2.0,0.2,10,MAT.water,-98,1.8,0);
+mkCyl(0.18,0.22,1.8,8,MAT.cobble,-98,2.7,0);
+mkCyl(0.9,0.2,0.3,8,MAT.cobble,-98,3.6,0);
+addCol(-98,0,6,6);
+// Park trees arranged in grid
+[[-90,-18],[-90,0],[-90,18],[-106,-18],[-106,0],[-106,18],
+ [-98,-14],[-98,14]].forEach(([tx,tz])=>tree(tx,tz,0.8));
+// Park benches around fountain
+[[-94,0],[-102,0],[-98,-4],[-98,4]].forEach(([bx,bz])=>
+  mkBox(2.8,0.45,0.7,MAT.bench,bx,0.73,bz)
+);
 
-// BOTTOM-RIGHT: large block
-building(30, 26, 19, 12, 6.5, {
-  rooms: [{axis:'z', pct:0.4}, {axis:'x', pct:0.6}],
-  wins: [
-    {face:'s', pos:-5, sw:2.5, sh:1.4},
-    {face:'s', pos: 0, sw:2.5, sh:1.4},
-    {face:'s', pos: 5, sw:2.5, sh:1.4},
-    {face:'e', pos:-2, sw:2,   sh:1.4},
-    {face:'e', pos: 2, sw:2,   sh:1.4},
-  ],
-  door: {face:'n', pos:-5},
+// West residential rows
+buildRect(-82,-50, 12,9, 6,{ gable:true, wallMat:MAT.cityWallA, roofMat:MAT.cityRoofA, gableMat:MAT.cityGableA,
+  rooms:[{axis:'z',pct:0.5}],
+  wins:[{face:'w',pos:-2,sw:2,sh:1.2},{face:'w',pos:2,sw:2,sh:1.2},{face:'n',pos:0,sw:1.8,sh:1.2}],
+  door:{face:'e',pos:0},
 });
+buildL(-108,-48, 11,9, 6,7, 5.5,'se',{ wallMat:MAT.cityWallB, roofMat:MAT.cityRoofB,
+  wins:[{face:'n',pos:-2,sw:2,sh:1.1},{face:'e',wing:true,pos:0,sw:1.8,sh:1.1}],
+  door:{face:'e',pos:0,dw:2},
+});
+buildCabin(-82,50,{ wallMat:MAT.cityWallC, gableMat:MAT.cityGableC });
+buildL(-108,48, 11,9, 6,7, 5.5,'ne',{ wallMat:MAT.cityWallA, roofMat:MAT.cityRoofD,
+  wins:[{face:'s',pos:-2,sw:2,sh:1.1},{face:'e',wing:true,pos:0,sw:1.8,sh:1.1}],
+  door:{face:'e',pos:0,dw:2},
+});
+// Watchtower at NW park corner
+buildTower(-118,-30, 2.8,11,{ wallMat:MAT.cityWallC, roofMat:MAT.cityRoofC });
+buildTower(-118, 30, 2.8,11,{ wallMat:MAT.cityWallC, roofMat:MAT.cityRoofC });
 
-// ── TREES ─────────────────────────────────────────────────────
+// West lamps
+[-50,-35,-22,-8,8,22,35,50].forEach(z=>{ streetLamp(-74,z); streetLamp(-120,z); });
+[-50,50].forEach(z=>{ streetLamp(-82,z); streetLamp(-95,z); streetLamp(-110,z); });
+
+// ═══════════════════════════════════════════════
+//  EAST DISTRICT – INDUSTRIAL/BARRACKS  (x: +75 to +125)
+// ═══════════════════════════════════════════════
+mkBox(55,0.22,130,MAT.citySidewalk, 97,0.31,0);
+
+// Large warehouse row (north half)
+buildRect(82,-55, 22,12, 8,{ wallMat:MAT.warehouse, roofMat:MAT.warehouseR,
+  rooms:[{axis:'x',pct:0.33},{axis:'x',pct:0.66}],
+  wins:[{face:'n',pos:-7,sw:2.5,sh:1.5},{face:'n',pos:0,sw:2.5,sh:1.5},{face:'n',pos:7,sw:2.5,sh:1.5},{face:'e',pos:-3,sw:2.2,sh:1.5},{face:'e',pos:3,sw:2.2,sh:1.5}],
+  door:{face:'w',pos:-6,dw:3,dh:5},
+});
+buildRect(115,-55, 16,10, 7.5,{ wallMat:MAT.warehouse, roofMat:MAT.warehouseR,
+  rooms:[{axis:'z',pct:0.5}],
+  wins:[{face:'e',pos:-2,sw:2.2,sh:1.4},{face:'e',pos:2,sw:2.2,sh:1.4},{face:'n',pos:-3,sw:2,sh:1.4},{face:'n',pos:3,sw:2,sh:1.4}],
+  door:{face:'w',pos:0,dw:3,dh:5},
+});
+// Watchtower at north industrial corner
+buildTower(122,-22, 3, 13,{ wallMat:MAT.perimTower, roofMat:MAT.cityRoofC });
+
+// Barracks block (centre)
+buildT(82,0, 18,11, 9,8, 7,{ wallMat:MAT.cityWallA, roofMat:MAT.cityRoofC, gableMat:MAT.cityGableC,
+  wins:[{face:'w',pos:-4,sw:2.5,sh:1.4},{face:'w',pos:0,sw:2.5,sh:1.4},{face:'w',pos:4,sw:2.5,sh:1.4},{face:'n',pos:0,sw:2.2,sh:1.4}],
+});
+// Drill yard
+mkBox(20,0.2,14,MAT.court,112,0.41,0);
+mkBox(20,0.15,0.4,MAT.road,112,0.52,-5); mkBox(20,0.15,0.4,MAT.road,112,0.52,0); mkBox(20,0.15,0.4,MAT.road,112,0.52,5);
+
+// South industrial (storage + cabin)
+buildRect(82,50, 20,11, 7.5,{ wallMat:MAT.warehouse, roofMat:MAT.warehouseR,
+  rooms:[{axis:'x',pct:0.5}],
+  wins:[{face:'s',pos:-5,sw:2.5,sh:1.4},{face:'s',pos:5,sw:2.5,sh:1.4},{face:'e',pos:-2,sw:2.2,sh:1.4},{face:'e',pos:2,sw:2.2,sh:1.4}],
+  door:{face:'w',pos:-6,dw:3,dh:5},
+});
+buildRect(115,55, 14,10, 6.5,{ wallMat:MAT.cityWallB, roofMat:MAT.cityRoofB,
+  rooms:[{axis:'z',pct:0.5}],
+  wins:[{face:'e',pos:-2,sw:2,sh:1.3},{face:'e',pos:2,sw:2,sh:1.3},{face:'s',pos:0,sw:2.2,sh:1.3}],
+  door:{face:'w',pos:0},
+});
+buildTower(122,22, 3,13,{ wallMat:MAT.perimTower, roofMat:MAT.cityRoofC });
+
+// Crate stacks (decorative)
+[[90,-38],[90,-32],[94,-38],[90,32],[90,38],[94,32]].forEach(([cx,cz])=>
+  mkBox(2.8,2.8,2.8,MAT.bench,cx,1.4,cz)
+);
+
+// East lamps
+[-50,-35,-22,-8,8,22,35,50].forEach(z=>{ streetLamp(74,z); streetLamp(120,z); });
+[-55,55].forEach(z=>{ streetLamp(82,z); streetLamp(95,z); streetLamp(110,z); });
+
+// ═══════════════════════════════════════════════
+//  CORNER CITY BLOCKS
+// ═══════════════════════════════════════════════
+// NW corner – residential cluster
+buildCabin(-108,-108,{ wallMat:MAT.cityWallA, gableMat:MAT.cityGableA });
+buildRect(-95,-110, 11,8, 5.5,{ gable:true, wallMat:MAT.cityWallB, roofMat:MAT.cityRoofB, gableMat:MAT.cityGableB,
+  wins:[{face:'s',pos:-2,sw:1.8,sh:1.1},{face:'s',pos:2,sw:1.8,sh:1.1}], door:{face:'n',pos:0},
+});
+buildTower(-120,-118, 2.5,10,{ wallMat:MAT.perimTower, roofMat:MAT.cityRoofC });
+
+// NE corner – industrial outpost
+buildRect(95,-108, 12,9, 6,{ wallMat:MAT.warehouse, roofMat:MAT.warehouseR,
+  wins:[{face:'s',pos:-2.5,sw:2,sh:1.2},{face:'s',pos:2.5,sw:2,sh:1.2},{face:'e',pos:0,sw:2,sh:1.2}],
+  door:{face:'w',pos:0,dw:2.5},
+});
+buildTower(118,-118, 2.5,10,{ wallMat:MAT.perimTower, roofMat:MAT.cityRoofC });
+
+// SW corner – market annex
+buildL(-95,108, 11,9, 6,7, 5.5,'ne',{ wallMat:MAT.cityWallC, roofMat:MAT.cityRoofD,
+  wins:[{face:'s',pos:-2,sw:2,sh:1.1},{face:'e',wing:true,pos:0,sw:1.8,sh:1.1}],
+  door:{face:'e',pos:0,dw:2},
+});
+buildTower(-118,118, 2.5,10,{ wallMat:MAT.perimTower, roofMat:MAT.cityRoofC });
+
+// SE corner – residential
+buildCabin(108,108,{ wallMat:MAT.cityWallB, gableMat:MAT.cityGableB });
+buildRect(95,110, 11,8, 5.5,{ gable:true, wallMat:MAT.cityWallA, roofMat:MAT.cityRoofA, gableMat:MAT.cityGableA,
+  wins:[{face:'n',pos:-2,sw:1.8,sh:1.1},{face:'n',pos:2,sw:1.8,sh:1.1}], door:{face:'s',pos:0},
+});
+buildTower(118,118, 2.5,10,{ wallMat:MAT.perimTower, roofMat:MAT.cityRoofC });
+
+// ═══════════════════════════════════════════════
+//  TREES
+// ═══════════════════════════════════════════════
 function tree(x, z, s) {
   s = s || 1;
-  const h = (5.5 + Math.random() * 2.5) * s;
+  const h = (5.5 + Math.random()*2.5)*s;
   mkCyl(0.22*s, 0.32*s, h, 6, MAT.trunk, x, h/2, z);
-  mkSphere(2.3*s, MAT.leaf,  x,          h + 1.5*s, z);
-  mkSphere(1.8*s, MAT.leaf2, x + 0.9*s,  h + 0.6*s, z + 0.5*s);
-  mkSphere(1.6*s, MAT.leaf,  x - 0.75*s, h + 0.8*s, z - 0.6*s);
-  addCol(x, z, 2.2*s, 2.2*s);
+  mkSphere(2.3*s, MAT.leaf,  x,          h+1.5*s, z);
+  mkSphere(1.8*s, MAT.leaf2, x+0.9*s,    h+0.6*s, z+0.5*s);
+  mkSphere(1.5*s, MAT.leaf3, x-0.75*s,   h+0.8*s, z-0.6*s);
+  addCol(x, z, 2*s, 2*s);
 }
-[[-66,-52],[-59,-52],[-66,-44],[-59,-44]].forEach(p => tree(p[0],p[1]));
-[[ 66,-52],[ 59,-52],[ 66,-44],[ 59,-44]].forEach(p => tree(p[0],p[1]));
-[[-66, 52],[-59, 52],[-66, 44],[-59, 44]].forEach(p => tree(p[0],p[1]));
-[[ 66, 52],[ 59, 52],[ 66, 44],[ 59, 44]].forEach(p => tree(p[0],p[1]));
-[[-72,-18],[-72, 0],[-72,18]].forEach(p => tree(p[0],p[1],0.9));
-[[ 72,-18],[ 72, 0],[ 72,18]].forEach(p => tree(p[0],p[1],0.9));
-[[-28,-62],[0,-62],[28,-62]].forEach(p => tree(p[0],p[1],0.85));
-[[-28, 62],[0, 62],[28, 62]].forEach(p => tree(p[0],p[1],0.85));
+// Inner compound corners
+[[-66,-52],[-59,-52],[-66,-44]].forEach(p=>tree(p[0],p[1]));
+[[66,-52],[59,-52],[66,-44]].forEach(p=>tree(p[0],p[1]));
+[[-66,52],[-59,52],[-66,44]].forEach(p=>tree(p[0],p[1]));
+[[66,52],[59,52],[66,44]].forEach(p=>tree(p[0],p[1]));
+// Sides
+[[-72,-18],[-72,0],[-72,18]].forEach(p=>tree(p[0],p[1],0.9));
+[[72,-18],[72,0],[72,18]].forEach(p=>tree(p[0],p[1],0.9));
+// Top/bottom transition
+[[-28,-64],[0,-64],[28,-64]].forEach(p=>tree(p[0],p[1],0.85));
+[[-28,64],[0,64],[28,64]].forEach(p=>tree(p[0],p[1],0.85));
+// City street trees – N/S boulevards (sidewalk planters)
+for (let i=-5;i<=5;i++) {
+  if(Math.abs(i)>0){ tree(i*20,-73,0.75); tree(i*20,73,0.75); }
+  tree(-73,i*20,0.75); tree(73,i*20,0.75);
+}
+// North district street trees
+[-105,-90,-75].forEach(z=>{ tree(-25,z,0.7); tree(25,z,0.7); tree(-50,z,0.7); tree(50,z,0.7); });
+// South district plaza trees
+[[-30,80],[-8,80],[8,80],[30,80],[-30,96],[-8,96],[8,96],[30,96]].forEach(p=>tree(p[0],p[1],0.72));
+// Far boundary tree line
+for (let i=-5;i<=5;i++) {
+  tree(i*22,-128,0.9); tree(i*22,128,0.9);
+  tree(-128,i*22,0.9); tree(128,i*22,0.9);
+}
 
-// ── ROCKS ─────────────────────────────────────────────────────
+// ═══════════════════════════════════════════════
+//  ROCKS (only inner compound area now)
+// ═══════════════════════════════════════════════
 function rock(x, z, s) {
-  s = s || 1;
-  mkBox(2.1*s, 1.3*s, 1.7*s, MAT.rock, x,       0.65*s, z,    Math.random()*Math.PI);
-  mkBox(1.6*s, 1.0*s, 1.3*s, MAT.rock, x+0.5*s, 1.0*s,  z-0.3, Math.random()*Math.PI);
+  s = s||1;
+  mkBox(2.1*s,1.3*s,1.7*s,MAT.rock, x,      0.65*s, z,   Math.random()*Math.PI);
+  mkBox(1.6*s,1.0*s,1.3*s,MAT.rock, x+0.5*s,1.0*s,  z-0.3, Math.random()*Math.PI);
 }
-[[-60,10],[-60,22],[-60,-8],[60,-12],[60,16],[60,24],[18,58],[-12,58],[35,58]].forEach(p => rock(p[0],p[1]));
+[[-60,10],[-60,22],[-60,-8],[60,-12],[60,16],[60,24],[18,58],[-12,58],[35,58]].forEach(p=>rock(p[0],p[1]));
 
-// ── GROUND ARROWS ─────────────────────────────────────────────
-function arrow(dir, x, z) {
-  const cv = document.createElement('canvas');
-  cv.width = cv.height = 128;
-  const c = cv.getContext('2d');
-  c.fillStyle = 'rgba(50,50,50,0.7)';
-  c.font = 'bold 80px sans-serif';
-  c.textAlign = 'center';
-  c.textBaseline = 'middle';
-  c.fillText({n:'↑',s:'↓',e:'→',w:'←'}[dir], 64, 64);
-  const mesh = new THREE.Mesh(
-    new THREE.PlaneGeometry(4, 4),
-    new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(cv), transparent: true, depthWrite: false })
-  );
-  mesh.rotation.x = -Math.PI / 2;
-  mesh.position.set(x, 0.52, z);
-  scene.add(mesh);
+// ═══════════════════════════════════════════════
+//  GROUND ARROWS
+// ═══════════════════════════════════════════════
+function groundArrow(dir, x, z) {
+  const cv=document.createElement('canvas'); cv.width=cv.height=128;
+  const c=cv.getContext('2d');
+  c.fillStyle='rgba(50,50,50,0.7)';
+  c.font='bold 80px sans-serif'; c.textAlign='center'; c.textBaseline='middle';
+  c.fillText({n:'↑',s:'↓',e:'→',w:'←'}[dir],64,64);
+  const m=new THREE.Mesh(new THREE.PlaneGeometry(4,4),
+    new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(cv),transparent:true,depthWrite:false}));
+  m.rotation.x=-Math.PI/2; m.position.set(x,0.52,z); scene.add(m);
 }
-arrow('n', 0,-32); arrow('n', 0,-23);
-arrow('s', 0, 32); arrow('s', 0, 23);
-arrow('w',-24, 0); arrow('w',-32, 0);
-arrow('e', 24, 0); arrow('e', 32, 0);
+groundArrow('n',0,-32); groundArrow('n',0,-23);
+groundArrow('s',0, 32); groundArrow('s',0, 23);
+groundArrow('w',-24,0); groundArrow('w',-32,0);
+groundArrow('e', 24,0); groundArrow('e', 32,0);
 
-// ── ZONE LABELS ───────────────────────────────────────────────
-function label(text, x, z) {
-  const cv = document.createElement('canvas');
-  cv.width = cv.height = 128;
-  const c = cv.getContext('2d');
+// ═══════════════════════════════════════════════
+//  ZONE LABELS
+// ═══════════════════════════════════════════════
+function label(text, x, z, color) {
+  color = color||'#2255bb';
+  const cv=document.createElement('canvas'); cv.width=cv.height=128;
+  const c=cv.getContext('2d');
   c.beginPath(); c.arc(64,64,58,0,Math.PI*2);
-  c.fillStyle = '#2255bb'; c.fill();
-  c.strokeStyle = '#fff'; c.lineWidth = 6; c.stroke();
-  c.fillStyle = '#fff';
-  c.font = 'bold 36px sans-serif';
-  c.textAlign = 'center'; c.textBaseline = 'middle';
-  c.fillText(text, 64, 64);
-  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(cv), depthTest: false }));
-  sp.position.set(x, 10, z);
-  sp.scale.set(5, 5, 1);
-  scene.add(sp);
+  c.fillStyle=color; c.fill();
+  c.strokeStyle='#fff'; c.lineWidth=6; c.stroke();
+  c.fillStyle='#fff'; c.font='bold 34px sans-serif';
+  c.textAlign='center'; c.textBaseline='middle';
+  c.fillText(text,64,64);
+  const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(cv),depthTest:false}));
+  sp.position.set(x,10,z); sp.scale.set(5,5,1); scene.add(sp);
 }
-label('P10', -46, -32);
-label('Z0',   60,  14);
-label('110',  -46,  32);
-label('110',   46,  32);
-label('S8',     0,  50);
+// Inner compound
+label('P10',-46,-32);
+label('Z0',  60, 14);
+label('110',-46, 32);
+label('110', 46, 32);
+label('S8',   0, 50);
+// Outer city districts
+label('NORTH'  , 0,-95,'#2255aa');
+label('MARKET' , 0, 95,'#aa5522');
+label('PARK'   ,-97, 0,'#226633');
+label('WORKS'  , 97, 0,'#553366');
 
-// ── PLAYER ────────────────────────────────────────────────────
-const player = new THREE.Group();
-player.position.set(0, 0, 8);
-scene.add(player);
+// ═══════════════════════════════════════════════
+//  PLAYER
+// ═══════════════════════════════════════════════
+const player=new THREE.Group(); player.position.set(0,0,8); scene.add(player);
+const body=new THREE.Mesh(new THREE.BoxGeometry(0.8,1.1,0.55),MAT.pBody);
+body.position.y=1.35; body.castShadow=true; player.add(body);
+const head=new THREE.Mesh(new THREE.BoxGeometry(0.65,0.65,0.65),MAT.pSkin);
+head.position.y=2.2; head.castShadow=true; player.add(head);
+const legL=new THREE.Mesh(new THREE.BoxGeometry(0.33,0.95,0.38),MAT.pLegs);
+legL.position.set(-0.22,0.48,0); legL.castShadow=true; player.add(legL);
+const legR=new THREE.Mesh(new THREE.BoxGeometry(0.33,0.95,0.38),MAT.pLegs);
+legR.position.set( 0.22,0.48,0); legR.castShadow=true; player.add(legR);
 
-const body = new THREE.Mesh(new THREE.BoxGeometry(0.8, 1.1, 0.55), MAT.pBody);
-body.position.y = 1.35; body.castShadow = true; player.add(body);
-
-const head = new THREE.Mesh(new THREE.BoxGeometry(0.65, 0.65, 0.65), MAT.pSkin);
-head.position.y = 2.2; head.castShadow = true; player.add(head);
-
-const legL = new THREE.Mesh(new THREE.BoxGeometry(0.33, 0.95, 0.38), MAT.pLegs);
-legL.position.set(-0.22, 0.48, 0); legL.castShadow = true; player.add(legL);
-const legR = new THREE.Mesh(new THREE.BoxGeometry(0.33, 0.95, 0.38), MAT.pLegs);
-legR.position.set( 0.22, 0.48, 0); legR.castShadow = true; player.add(legR);
-
-// ── CAMERA RIG ────────────────────────────────────────────────
-let yaw = 0, pitch = 0.3;
-const CAM_DIST = 9, CAM_HEIGHT = 4.5;
-
-function updateCam() {
-  const { x, y, z } = player.position;
+// ═══════════════════════════════════════════════
+//  CAMERA
+// ═══════════════════════════════════════════════
+let yaw=0, pitch=0.3;
+const CAM_DIST=9, CAM_H=4.5;
+function updateCam(){
+  const {x,y,z}=player.position;
   camera.position.set(
-    x - Math.sin(yaw) * CAM_DIST,
-    y + CAM_HEIGHT + pitch * 5,
-    z - Math.cos(yaw) * CAM_DIST
+    x - Math.sin(yaw)*CAM_DIST,
+    y + CAM_H + pitch*5,
+    z - Math.cos(yaw)*CAM_DIST
   );
-  camera.lookAt(x, y + 2.2, z);
+  camera.lookAt(x,y+2.2,z);
 }
 
-// ── INPUT ─────────────────────────────────────────────────────
-const K = {};
-window.addEventListener('keydown', e => { K[e.code] = true; e.preventDefault(); });
-window.addEventListener('keyup',   e => { K[e.code] = false; });
+// ═══════════════════════════════════════════════
+//  INPUT
+// ═══════════════════════════════════════════════
+const K={};
+window.addEventListener('keydown',e=>{ K[e.code]=true; if(e.code!=='F5'&&e.code!=='F12') e.preventDefault(); });
+window.addEventListener('keyup',  e=>{ K[e.code]=false; });
 
-renderer.domElement.addEventListener('click', () => renderer.domElement.requestPointerLock());
-let locked = false;
-document.addEventListener('pointerlockchange', () => {
-  locked = document.pointerLockElement === renderer.domElement;
-});
-document.addEventListener('mousemove', e => {
-  if (!locked) return;
-  yaw   -= e.movementX * 0.0022;
-  pitch  = Math.max(-0.5, Math.min(0.9, pitch - e.movementY * 0.0022));
+renderer.domElement.addEventListener('click',()=>renderer.domElement.requestPointerLock());
+let locked=false;
+document.addEventListener('pointerlockchange',()=>{ locked=document.pointerLockElement===renderer.domElement; });
+document.addEventListener('mousemove',e=>{
+  if(!locked)return;
+  yaw  -=e.movementX*0.0022;
+  pitch =Math.max(-0.5,Math.min(0.9,pitch-e.movementY*0.0022));
 });
 
-// ── COLLISION ─────────────────────────────────────────────────
-const PR = 0.6;
-function blocked(nx, nz) {
-  if (nx < -55 || nx > 55 || nz < -43 || nz > 43) return true;
-  for (const c of colliders) {
-    if (nx + PR > c.minX && nx - PR < c.maxX &&
-        nz + PR > c.minZ && nz - PR < c.maxZ) return true;
-  }
+// ═══════════════════════════════════════════════
+//  COLLISION
+// ═══════════════════════════════════════════════
+const PR=0.6;
+function blocked(nx,nz){
+  if(nx<-125||nx>125||nz<-125||nz>125) return true;
+  for(const c of colliders)
+    if(nx+PR>c.minX&&nx-PR<c.maxX&&nz+PR>c.minZ&&nz-PR<c.maxZ) return true;
   return false;
 }
 
-// ── GAME LOOP ─────────────────────────────────────────────────
-const clock = new THREE.Clock();
-let legT = 0;
+// ═══════════════════════════════════════════════
+//  FLIGHT
+// ═══════════════════════════════════════════════
+let flying = false;
+let velY = 0;
+const GRAVITY = 18;
+const JUMP_V  = 8;
+const FLY_SPD = 10;
 
-function animate() {
+// Double-tap Space to toggle fly
+let lastSpaceTime = 0;
+window.addEventListener('keydown', e => {
+  if (e.code === 'Space') {
+    const now = performance.now();
+    if (now - lastSpaceTime < 300) {
+      flying = !flying;
+      velY = 0;
+    } else if (!flying && player.position.y <= 0.05) {
+      velY = JUMP_V; // single tap = jump when grounded
+    }
+    lastSpaceTime = now;
+  }
+});
+
+// ═══════════════════════════════════════════════
+//  GAME LOOP
+// ═══════════════════════════════════════════════
+const clock=new THREE.Clock();
+let legT=0;
+
+function animate(){
   requestAnimationFrame(animate);
-  const dt = Math.min(clock.getDelta(), 0.05);
+  const dt=Math.min(clock.getDelta(),0.05);
+  const spd=(K.ShiftLeft||K.ShiftRight)?(flying?28:14):5.5;
+  const fwd=(K.KeyW||K.ArrowUp?1:0)-(K.KeyS||K.ArrowDown?1:0);
+  const str=(K.KeyD||K.ArrowRight?1:0)-(K.KeyA||K.ArrowLeft?1:0);
 
-  const spd = (K.ShiftLeft || K.ShiftRight) ? 13 : 5.5;
-  const fwd = (K.KeyW || K.ArrowUp    ? 1 : 0) - (K.KeyS || K.ArrowDown  ? 1 : 0);
-  const str = (K.KeyD || K.ArrowRight ? 1 : 0) - (K.KeyA || K.ArrowLeft  ? 1 : 0);
-
-  if (fwd || str) {
-    const dx = Math.sin(yaw) * fwd + Math.cos(yaw) * str;
-    const dz = Math.cos(yaw) * fwd - Math.sin(yaw) * str;
-    const len = Math.hypot(dx, dz) || 1;
-    const mx = dx / len * spd * dt;
-    const mz = dz / len * spd * dt;
-
-    if (!blocked(player.position.x + mx, player.position.z))
-      player.position.x += mx;
-    if (!blocked(player.position.x, player.position.z + mz))
-      player.position.z += mz;
-
-    player.rotation.y = Math.atan2(dx / len, dz / len);
-    legT += dt * spd * 3.5;
-    legL.rotation.x =  Math.sin(legT) * 0.55;
-    legR.rotation.x = -Math.sin(legT) * 0.55;
+  // ── Horizontal movement ──
+  if(fwd||str){
+    const dx=Math.sin(yaw)*fwd+Math.cos(yaw)*str;
+    const dz=Math.cos(yaw)*fwd-Math.sin(yaw)*str;
+    const len=Math.hypot(dx,dz)||1;
+    const mx=dx/len*spd*dt, mz=dz/len*spd*dt;
+    // skip wall collision while flying high
+    const skipCol = flying && player.position.y > 3;
+    if(skipCol || !blocked(player.position.x+mx,player.position.z)) player.position.x+=mx;
+    if(skipCol || !blocked(player.position.x,player.position.z+mz)) player.position.z+=mz;
+    player.rotation.y=Math.atan2(dx/len,dz/len);
+    legT+=dt*spd*3.5;
+    legL.rotation.x= Math.sin(legT)*0.55;
+    legR.rotation.x=-Math.sin(legT)*0.55;
   } else {
-    legL.rotation.x = legR.rotation.x = 0;
+    legL.rotation.x=legR.rotation.x=0;
   }
 
-  updateCam();
-  renderer.render(scene, camera);
-}
+  // ── Vertical movement ──
+  if(flying){
+    // Space = ascend, Ctrl = descend
+    if(K.Space)    velY =  FLY_SPD;
+    else if(K.ControlLeft||K.ControlRight) velY = -FLY_SPD;
+    else           velY = 0; // hover in place
+    player.position.y += velY * dt;
+    // land detection
+    if(player.position.y <= 0){ player.position.y = 0; flying = false; velY = 0; }
+  } else {
+    // gravity + jump
+    velY -= GRAVITY * dt;
+    player.position.y += velY * dt;
+    if(player.position.y <= 0){ player.position.y = 0; velY = 0; }
+  }
 
+  // world height cap
+  player.position.x = Math.max(-125, Math.min(125, player.position.x));
+  player.position.z = Math.max(-125, Math.min(125, player.position.z));
+  player.position.y = Math.max(0, Math.min(120, player.position.y));
+
+  updateCam();
+  renderer.render(scene,camera);
+}
 animate();
 
 })();
