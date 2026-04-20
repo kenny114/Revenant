@@ -463,24 +463,9 @@ function cityRoad(x, z, w, d) {
 //  WORLD – TERRAIN
 // ═══════════════════════════════════════════════
 mkBox(600, 1, 600, MAT.dirtOuter, 0, -0.5, 0);   // far ground
-
-// Full city paving — one solid slab covering entire playable area
-mkBox(262, 0.4, 262, MAT.cityGround, 0, 0.0, 0);
-
-// Inner compound dirt on top (raised so it sits flush)
-mkBox(260, 0.3, 200, MAT.dirt, 0, 0.2, 0);
-
-// Extra paving fill — corners between districts
-mkBox(60, 0.4, 60, MAT.cityGround, -95, 0.01, -95);
-mkBox(60, 0.4, 60, MAT.cityGround,  95, 0.01, -95);
-mkBox(60, 0.4, 60, MAT.cityGround, -95, 0.01,  95);
-mkBox(60, 0.4, 60, MAT.cityGround,  95, 0.01,  95);
-
-// Sidewalk tone for district blocks (slightly lighter than road base)
-mkBox(55, 0.38, 130, MAT.citySidewalk, -97, 0.01, 0);   // west block
-mkBox(55, 0.38, 130, MAT.citySidewalk,  97, 0.01, 0);   // east block
-mkBox(130, 0.38, 52, MAT.citySidewalk,   0, 0.01,-96);  // north block
-mkBox(130, 0.38, 52, MAT.citySidewalk,   0, 0.01, 96);  // south block
+// City paved ground covering outer zones
+mkBox(280, 0.28, 280, MAT.cityGround, 0, 0.14, 0);
+mkBox(260, 0.3,  200, MAT.dirt,       0, 0.15, 0);  // inner district ground (on top)
 
 // ═══════════════════════════════════════════════
 //  CITY ROAD NETWORK
@@ -643,6 +628,8 @@ mkBox(PWT,PWH,56,MAT.perimWall, PW,PWH/2, 56); addCol( PW, 56,PWT,56);
 // ═══════════════════════════════════════════════
 //  NORTH DISTRICT – RESIDENTIAL  (z: -75 to -125)
 // ═══════════════════════════════════════════════
+// Block paving
+mkBox(120,0.22,50,MAT.citySidewalk,-5,0.31,-97);
 
 // Row A – West block (x: -110 to -40, z: -78 to -90)
 buildRect(-100,-83, 13,9, 5.5,{ gable:true, wallMat:MAT.cityWallA, roofMat:MAT.cityRoofA, gableMat:MAT.cityGableA,
@@ -708,6 +695,7 @@ mkBox(3,0.5,0.8,MAT.bench,-8,-91,0.65); mkBox(3,0.5,0.8,MAT.bench,-2,-91,0.65);
 // ═══════════════════════════════════════════════
 //  SOUTH DISTRICT – COMMERCIAL/MARKET  (z: +75 to +125)
 // ═══════════════════════════════════════════════
+mkBox(130,0.22,55,MAT.citySidewalk, 0,0.31,97);
 
 // Central market plaza
 mkBox(38,0.3,24,MAT.plazaAccent, 0,0.42,88);
@@ -775,6 +763,7 @@ buildT(90,100, 16,10, 8,7, 6,{ wallMat:MAT.cityWallB, roofMat:MAT.cityRoofA, gab
 // ═══════════════════════════════════════════════
 //  WEST DISTRICT – MIXED RESIDENTIAL + PARK  (x: -75 to -125)
 // ═══════════════════════════════════════════════
+mkBox(55,0.22,130,MAT.citySidewalk,-97,0.31,0);
 
 // Central park (x: -78 to -118, z: -25 to +25)
 mkBox(36,0.28,44,MAT.parkGrass,-98,0.42,0);
@@ -823,6 +812,7 @@ buildTower(-118, 30, 2.8,11,{ wallMat:MAT.cityWallC, roofMat:MAT.cityRoofC });
 // ═══════════════════════════════════════════════
 //  EAST DISTRICT – INDUSTRIAL/BARRACKS  (x: +75 to +125)
 // ═══════════════════════════════════════════════
+mkBox(55,0.22,130,MAT.citySidewalk, 97,0.31,0);
 
 // Large warehouse row (north half)
 buildRect(82,-55, 22,12, 8,{ wallMat:MAT.warehouse, roofMat:MAT.warehouseR,
