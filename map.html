@@ -1,0 +1,478 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Compound – Third Person</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { background: #000; overflow: hidden; }
+  canvas { display: block; }
+
+  #ui {
+    position: fixed;
+    bottom: 24px;
+    left: 50%;
+    transform: translateX(-50%);
+    color: #fff;
+    font: 13px/1.6 monospace;
+    background: rgba(0,0,0,0.5);
+    padding: 10px 20px;
+    border-radius: 8px;
+    text-align: center;
+    pointer-events: none;
+    letter-spacing: 0.04em;
+  }
+
+  #crosshair {
+    position: fixed;
+    top: 50%; left: 50%;
+    transform: translate(-50%, -50%);
+    width: 14px; height: 14px;
+    pointer-events: none;
+  }
+  #crosshair::before, #crosshair::after {
+    content: '';
+    position: absolute;
+    background: rgba(255,255,255,0.7);
+  }
+  #crosshair::before { width: 2px; height: 100%; left: 50%; transform: translateX(-50%); }
+  #crosshair::after  { height: 2px; width: 100%; top: 50%;  transform: translateY(-50%); }
+</style>
+</head>
+<body>
+<div id="crosshair"></div>
+<div id="ui">
+  WASD / Arrow Keys — Move &nbsp;|&nbsp; Mouse — Look &nbsp;|&nbsp; Click to lock mouse &nbsp;|&nbsp; Shift — Sprint
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+<script>
+// ═══════════════════════════════════════════════════════════════
+//  SCENE SETUP
+// ═══════════════════════════════════════════════════════════════
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.setPixelRatio(window.devicePixelRatio);
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.1;
+document.body.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x87CEEB);
+scene.fog = new THREE.Fog(0x87CEEB, 60, 200);
+
+const camera = new THREE.PerspectiveCamera(70, window.innerWidth / window.innerHeight, 0.1, 500);
+
+window.addEventListener('resize', () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+});
+
+// ═══════════════════════════════════════════════════════════════
+//  LIGHTING
+// ═══════════════════════════════════════════════════════════════
+const ambient = new THREE.AmbientLight(0xfff5e0, 0.6);
+scene.add(ambient);
+
+const sun = new THREE.DirectionalLight(0xfff5cc, 2.0);
+sun.position.set(40, 80, 30);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+sun.shadow.camera.near = 1;
+sun.shadow.camera.far = 300;
+sun.shadow.camera.left = -100;
+sun.shadow.camera.right = 100;
+sun.shadow.camera.top = 100;
+sun.shadow.camera.bottom = -100;
+sun.shadow.bias = -0.001;
+scene.add(sun);
+
+const fill = new THREE.DirectionalLight(0xaaccff, 0.4);
+fill.position.set(-30, 20, -20);
+scene.add(fill);
+
+// ═══════════════════════════════════════════════════════════════
+//  MATERIALS
+// ═══════════════════════════════════════════════════════════════
+const MAT = {
+  dirt:     new THREE.MeshLambertMaterial({ color: 0x7a5c3a }),
+  stone:    new THREE.MeshLambertMaterial({ color: 0xd0cbc4 }),
+  cobble:   new THREE.MeshLambertMaterial({ color: 0xb8b2a8 }),
+  wall:     new THREE.MeshLambertMaterial({ color: 0xc8c3bc }),
+  path:     new THREE.MeshLambertMaterial({ color: 0xc4bdb4 }),
+  courtFlr: new THREE.MeshLambertMaterial({ color: 0xe0dbd4 }),
+  bldgWall: new THREE.MeshLambertMaterial({ color: 0xb8b0a4 }),
+  bldgRoof: new THREE.MeshLambertMaterial({ color: 0x9a9088 }),
+  water:    new THREE.MeshLambertMaterial({ color: 0x5599cc, transparent: true, opacity: 0.8 }),
+  treeTrunk:new THREE.MeshLambertMaterial({ color: 0x5a3a1a }),
+  treeLeaf: new THREE.MeshLambertMaterial({ color: 0x2d6e1e }),
+  treeLeaf2:new THREE.MeshLambertMaterial({ color: 0x3a8c27 }),
+  rock:     new THREE.MeshLambertMaterial({ color: 0x6a5a50 }),
+  player:   new THREE.MeshLambertMaterial({ color: 0x2255cc }),
+};
+
+// ═══════════════════════════════════════════════════════════════
+//  HELPERS
+// ═══════════════════════════════════════════════════════════════
+function box(w, h, d, mat, x, y, z, rx=0, ry=0, rz=0) {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+  m.position.set(x, y, z);
+  m.rotation.set(rx, ry, rz);
+  m.castShadow = true;
+  m.receiveShadow = true;
+  scene.add(m);
+  return m;
+}
+
+function cyl(rt, rb, h, seg, mat, x, y, z) {
+  const m = new THREE.Mesh(new THREE.CylinderGeometry(rt, rb, h, seg), mat);
+  m.position.set(x, y, z);
+  m.castShadow = true;
+  m.receiveShadow = true;
+  scene.add(m);
+  return m;
+}
+
+function sphere(r, mat, x, y, z) {
+  const m = new THREE.Mesh(new THREE.SphereGeometry(r, 8, 6), mat);
+  m.position.set(x, y, z);
+  m.castShadow = true;
+  m.receiveShadow = true;
+  scene.add(m);
+  return m;
+}
+
+// Collision boxes list [minX, maxX, minZ, maxZ]
+const colliders = [];
+function addCollider(x, z, w, d) {
+  colliders.push({ minX: x - w/2, maxX: x + w/2, minZ: z - d/2, maxZ: z + d/2 });
+}
+
+// ═══════════════════════════════════════════════════════════════
+//  WORLD BUILD
+// ═══════════════════════════════════════════════════════════════
+
+// ── Outer terrain ground ──
+box(180, 1, 140, MAT.dirt, 0, -0.5, 0);
+
+// ── Compound stone floor ──
+box(90, 0.4, 70, MAT.stone, 0, 0.2, 0);
+
+// ── Perimeter wall (4 sides, with gate gaps for paths) ──
+const WALL_H = 4;
+const WALL_T = 2;
+// North wall (gap in center for path)
+box(32, WALL_H, WALL_T, MAT.wall,  -29, WALL_H/2, -36); addCollider(-29, -36, 32, WALL_T);
+box(32, WALL_H, WALL_T, MAT.wall,   29, WALL_H/2, -36); addCollider(29, -36, 32, WALL_T);
+// South wall
+box(32, WALL_H, WALL_T, MAT.wall,  -29, WALL_H/2,  36); addCollider(-29, 36, 32, WALL_T);
+box(32, WALL_H, WALL_T, MAT.wall,   29, WALL_H/2,  36); addCollider(29, 36, 32, WALL_T);
+// West wall (gap center)
+box(WALL_T, WALL_H, 22, MAT.wall, -45, WALL_H/2, -17); addCollider(-45, -17, WALL_T, 22);
+box(WALL_T, WALL_H, 22, MAT.wall, -45, WALL_H/2,  17); addCollider(-45,  17, WALL_T, 22);
+// East wall
+box(WALL_T, WALL_H, 22, MAT.wall,  45, WALL_H/2, -17); addCollider(45, -17, WALL_T, 22);
+box(WALL_T, WALL_H, 22, MAT.wall,  45, WALL_H/2,  17); addCollider(45,  17, WALL_T, 22);
+
+// Corner towers
+[-1,1].forEach(sx => [-1,1].forEach(sz => {
+  box(4, WALL_H + 2, 4, MAT.cobble, sx*45, (WALL_H+2)/2, sz*36);
+  addCollider(sx*45, sz*36, 4, 4);
+}));
+
+// ── Paths (slightly raised) ──
+box(8, 0.3, 22, MAT.path, 0, 0.35, -24);  // north
+box(8, 0.3, 22, MAT.path, 0, 0.35,  24);  // south
+box(22, 0.3, 8, MAT.path, -28, 0.35, 0); // west
+box(22, 0.3, 8, MAT.path,  28, 0.35, 0); // east
+// center cross
+box(8, 0.3, 8, MAT.path, 0, 0.35, 0);
+
+// ── Central courtyard raised platform ──
+box(28, 0.8, 20, MAT.courtFlr, 0, 0.9, 0);
+// low step ring
+box(32, 0.4, 24, MAT.cobble, 0, 0.5, 0);
+
+// ── Fountain ──
+// basin
+cyl(3.5, 4, 0.8, 16, MAT.cobble, 0, 1.7, 0);
+// water
+cyl(3.0, 3.0, 0.3, 16, MAT.water, 0, 2.0, 0);
+// pillar
+cyl(0.3, 0.4, 2.5, 8, MAT.cobble, 0, 3.0, 0);
+// top bowl
+cyl(1.2, 0.3, 0.5, 12, MAT.cobble, 0, 4.2, 0);
+addCollider(0, 0, 8, 8);
+
+// ── BUILDINGS ──
+function building(x, z, w, d, h) {
+  // walls
+  box(w, h, d, MAT.bldgWall, x, h/2, z);
+  // roof (flat parapet style)
+  box(w + 0.4, 0.6, d + 0.4, MAT.bldgRoof, x, h + 0.3, z);
+  // interior floor visible top — slightly inset darker
+  box(w - 1, 0.2, d - 1, MAT.cobble, x, h - 0.1, z);
+  addCollider(x, z, w, d);
+}
+
+// Top-left
+building(-28, -24, 14, 10, 7);
+// Top-center
+building(-5, -27, 8, 8, 5);
+// Top-right large
+building(28, -24, 16, 12, 8);
+// Top-right small annex
+building(28, -14, 10, 6, 5);
+
+// Left mid-upper
+building(-34, -10, 10, 9, 6);
+// Left mid-lower
+building(-34,  10, 10, 9, 6);
+
+// Right mid-upper
+building(34, -10, 10, 9, 6);
+// Right mid-lower
+building(34,  10, 10, 9, 6);
+
+// Bottom-left
+building(-28, 24, 14, 10, 7);
+// Bottom-center
+building(5, 27, 8, 7, 5);
+// Bottom-right
+building(28, 24, 16, 10, 7);
+
+// ── TREES ──
+function tree(x, z, scale=1) {
+  const h = (5 + Math.random() * 3) * scale;
+  cyl(0.25*scale, 0.35*scale, h, 6, MAT.treeTrunk, x, h/2, z);
+  sphere(2.2*scale, MAT.treeLeaf,  x, h + 1.5*scale, z);
+  sphere(1.8*scale, MAT.treeLeaf2, x + 0.8*scale, h + 0.5*scale, z + 0.5*scale);
+  sphere(1.6*scale, MAT.treeLeaf,  x - 0.7*scale, h + 0.8*scale, z - 0.6*scale);
+  addCollider(x, z, 1.5*scale, 1.5*scale);
+}
+
+// Corner clusters
+[[-55,-45],[-50,-45],[-55,-38]].forEach(([x,z]) => tree(x, z));
+[[ 55,-45],[ 50,-45],[ 55,-38]].forEach(([x,z]) => tree(x, z));
+[[-55, 45],[-50, 45],[-55, 38]].forEach(([x,z]) => tree(x, z));
+[[ 55, 45],[ 50, 45],[ 55, 38]].forEach(([x,z]) => tree(x, z));
+// Side trees
+[[-58,-10],[-58,0],[-58,10]].forEach(([x,z]) => tree(x, z, 0.9));
+[[ 58,-10],[ 58,0],[ 58,10]].forEach(([x,z]) => tree(x, z, 0.9));
+[[-20,-50],[0,-50],[20,-50]].forEach(([x,z]) => tree(x, z, 0.85));
+[[-20, 50],[0, 50],[20, 50]].forEach(([x,z]) => tree(x, z, 0.85));
+
+// ── ROCKS ──
+function rock(x, z, s=1) {
+  box(1.8*s, 1.2*s, 1.4*s, MAT.rock, x, 0.6*s, z, 0, Math.random()*Math.PI, 0.2);
+  box(1.4*s, 0.9*s, 1.2*s, MAT.rock, x+0.3, 0.9*s, z-0.2, 0.1, Math.random()*Math.PI, 0);
+}
+[[-52,5],[-52,15],[-52,-5],[52,-8],[52,12],[52,20],[10,50],[-10,50],[30,50]].forEach(([x,z]) => rock(x,z));
+
+// ── ZONE LABEL SPRITES ──
+function makeLabel(text, x, z) {
+  const canvas2 = document.createElement('canvas');
+  canvas2.width = 128; canvas2.height = 128;
+  const c2 = canvas2.getContext('2d');
+  c2.beginPath();
+  c2.arc(64, 64, 56, 0, Math.PI*2);
+  c2.fillStyle = '#2255bb';
+  c2.fill();
+  c2.strokeStyle = '#fff';
+  c2.lineWidth = 4;
+  c2.stroke();
+  c2.fillStyle = '#fff';
+  c2.font = 'bold 32px sans-serif';
+  c2.textAlign = 'center';
+  c2.textBaseline = 'middle';
+  c2.fillText(text, 64, 64);
+  const tex = new THREE.CanvasTexture(canvas2);
+  const mat = new THREE.SpriteMaterial({ map: tex, depthTest: false });
+  const sprite = new THREE.Sprite(mat);
+  sprite.position.set(x, 8, z);
+  sprite.scale.set(4, 4, 1);
+  scene.add(sprite);
+}
+
+makeLabel('P10', -38, -30);
+makeLabel('Z0',   48,  12);
+makeLabel('110', -38,  30);
+makeLabel('110',  38,  30);
+makeLabel('S8',    0,  42);
+
+// ── ARROW SPRITES on paths ──
+function makeArrow(dir, x, z) {
+  const canvas2 = document.createElement('canvas');
+  canvas2.width = 64; canvas2.height = 64;
+  const c2 = canvas2.getContext('2d');
+  c2.fillStyle = 'rgba(80,80,80,0.7)';
+  c2.font = 'bold 40px sans-serif';
+  c2.textAlign = 'center';
+  c2.textBaseline = 'middle';
+  const arrows = { n:'↑', s:'↓', e:'→', w:'←' };
+  c2.fillText(arrows[dir], 32, 32);
+  const tex = new THREE.CanvasTexture(canvas2);
+  const mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false });
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(3, 3), mat);
+  mesh.rotation.x = -Math.PI / 2;
+  mesh.position.set(x, 0.52, z);
+  scene.add(mesh);
+}
+makeArrow('n', 0, -28);
+makeArrow('n', 0, -20);
+makeArrow('s', 0,  28);
+makeArrow('s', 0,  20);
+makeArrow('w', -20, 0);
+makeArrow('w', -28, 0);
+makeArrow('e',  20, 0);
+makeArrow('e',  28, 0);
+
+// ═══════════════════════════════════════════════════════════════
+//  PLAYER CHARACTER
+// ═══════════════════════════════════════════════════════════════
+const player = new THREE.Group();
+scene.add(player);
+player.position.set(0, 0, 10);
+
+// Body
+const bodyMesh = new THREE.Mesh(new THREE.BoxGeometry(0.7, 1.1, 0.5), MAT.player);
+bodyMesh.position.y = 1.35;
+bodyMesh.castShadow = true;
+player.add(bodyMesh);
+
+// Head
+const headMesh = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.6, 0.6),
+  new THREE.MeshLambertMaterial({ color: 0xffcc99 }));
+headMesh.position.y = 2.2;
+headMesh.castShadow = true;
+player.add(headMesh);
+
+// Legs
+[-0.2, 0.2].forEach(ox => {
+  const leg = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.9, 0.35),
+    new THREE.MeshLambertMaterial({ color: 0x334488 }));
+  leg.position.set(ox, 0.45, 0);
+  leg.castShadow = true;
+  player.add(leg);
+});
+
+// ═══════════════════════════════════════════════════════════════
+//  CAMERA RIG
+// ═══════════════════════════════════════════════════════════════
+let camYaw   = 0;   // horizontal rotation (player turns with it)
+let camPitch = 0.3; // vertical look angle
+const CAM_DIST = 8;
+const CAM_HEIGHT = 4;
+
+// Camera follows behind player
+function updateCamera() {
+  const px = player.position.x;
+  const py = player.position.y;
+  const pz = player.position.z;
+
+  const cx = px - Math.sin(camYaw) * CAM_DIST;
+  const cz = pz - Math.cos(camYaw) * CAM_DIST;
+  const cy = py + CAM_HEIGHT + camPitch * 4;
+
+  camera.position.set(cx, cy, cz);
+  camera.lookAt(px, py + 2, pz);
+}
+
+// ═══════════════════════════════════════════════════════════════
+//  INPUT
+// ═══════════════════════════════════════════════════════════════
+const keys = {};
+window.addEventListener('keydown', e => keys[e.code] = true);
+window.addEventListener('keyup',   e => keys[e.code] = false);
+
+// Pointer lock for mouse look
+renderer.domElement.addEventListener('click', () => {
+  renderer.domElement.requestPointerLock();
+});
+
+let mouseLocked = false;
+document.addEventListener('pointerlockchange', () => {
+  mouseLocked = document.pointerLockElement === renderer.domElement;
+});
+
+document.addEventListener('mousemove', e => {
+  if (!mouseLocked) return;
+  camYaw   -= e.movementX * 0.002;
+  camPitch -= e.movementY * 0.002;
+  camPitch  = Math.max(-0.4, Math.min(0.8, camPitch));
+});
+
+// ═══════════════════════════════════════════════════════════════
+//  COLLISION
+// ═══════════════════════════════════════════════════════════════
+const PLAYER_R = 0.5;
+
+function checkCollision(nx, nz) {
+  for (const c of colliders) {
+    if (nx + PLAYER_R > c.minX && nx - PLAYER_R < c.maxX &&
+        nz + PLAYER_R > c.minZ && nz - PLAYER_R < c.maxZ) {
+      return true;
+    }
+  }
+  // World bounds
+  if (nx < -48 || nx > 48 || nz < -38 || nz > 38) return true;
+  return false;
+}
+
+// ═══════════════════════════════════════════════════════════════
+//  GAME LOOP
+// ═══════════════════════════════════════════════════════════════
+const clock = new THREE.Clock();
+let legAngle = 0;
+
+function animate() {
+  requestAnimationFrame(animate);
+  const dt = Math.min(clock.getDelta(), 0.05);
+
+  const speed  = (keys['ShiftLeft'] || keys['ShiftRight']) ? 12 : 5;
+  const moveF  = (keys['KeyW'] || keys['ArrowUp'])    ? 1 : 0;
+  const moveB  = (keys['KeyS'] || keys['ArrowDown'])  ? 1 : 0;
+  const moveL  = (keys['KeyA'] || keys['ArrowLeft'])  ? 1 : 0;
+  const moveR  = (keys['KeyD'] || keys['ArrowRight']) ? 1 : 0;
+
+  const fwd = moveF - moveB;
+  const str = moveR - moveL;
+  const moving = fwd !== 0 || str !== 0;
+
+  if (moving) {
+    const dx = Math.sin(camYaw) * fwd + Math.cos(camYaw) * str;
+    const dz = Math.cos(camYaw) * fwd - Math.sin(camYaw) * str;
+    const len = Math.sqrt(dx*dx + dz*dz);
+    const ndx = dx / len;
+    const ndz = dz / len;
+
+    const nx = player.position.x + ndx * speed * dt;
+    const nz = player.position.z + ndz * speed * dt;
+
+    if (!checkCollision(nx, player.position.z)) player.position.x = nx;
+    if (!checkCollision(player.position.x, nz)) player.position.z = nz;
+
+    // Face direction of movement
+    player.rotation.y = Math.atan2(ndx, ndz);
+
+    // Leg animation
+    legAngle += dt * speed * 4;
+    player.children.forEach((c, i) => {
+      if (i >= 2) c.rotation.x = Math.sin(legAngle + (i === 2 ? 0 : Math.PI)) * 0.5;
+    });
+  } else {
+    legAngle = 0;
+    player.children.forEach((c, i) => { if (i >= 2) c.rotation.x = 0; });
+  }
+
+  updateCamera();
+  renderer.render(scene, camera);
+}
+
+animate();
+</script>
+</body>
+</html>
