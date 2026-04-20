@@ -97,7 +97,7 @@ scene.add(fill);
 // ═══════════════════════════════════════════════
 const MAT = {
   dirt:       new THREE.MeshLambertMaterial({ color: 0x7a5c3a }),
-  dirtOuter:  new THREE.MeshLambertMaterial({ color: 0x6a4e30 }),
+  dirtOuter:  new THREE.MeshLambertMaterial({ color: 0xb8b4ae }),
   stone:      new THREE.MeshLambertMaterial({ color: 0xcecac3 }),
   cobble:     new THREE.MeshLambertMaterial({ color: 0xb2aea8 }),
   wallCol:    new THREE.MeshLambertMaterial({ color: 0xc4bfb8 }),
@@ -426,6 +426,31 @@ function fenceRow(x1,z1,x2,z2) {
 }
 
 // ═══════════════════════════════════════════════
+//  POCKET GARDEN HELPER
+// ═══════════════════════════════════════════════
+function pocketGarden(x, z, w, d) {
+  const hw = w/2, hd = d/2;
+  const wt = 0.7; // wall thickness
+  // Grass floor
+  mkBox(w, 0.2, d, MAT.parkGrass, x, 0.42, z);
+  // Stone border walls
+  mkBox(w + wt*2, 0.9, wt, MAT.cobble, x,       0.65, z - hd - wt/2); // N
+  mkBox(w + wt*2, 0.9, wt, MAT.cobble, x,       0.65, z + hd + wt/2); // S
+  mkBox(wt, 0.9, d,        MAT.cobble, x - hw - wt/2, 0.65, z);       // W
+  mkBox(wt, 0.9, d,        MAT.cobble, x + hw + wt/2, 0.65, z);       // E
+  // Centre pillar/statue
+  mkCyl(0.3, 0.35, 1.8, 8, MAT.cobble, x, 1.3, z);
+  mkBox(0.9, 0.35, 0.9, MAT.stone, x, 2.25, z);
+  // Benches facing inward
+  mkBox(2.2, 0.35, 0.6, MAT.bench, x - hw + 1.8, 0.55, z);
+  mkBox(2.2, 0.35, 0.6, MAT.bench, x + hw - 1.8, 0.55, z);
+  // Trees / bushes
+  tree(x - hw*0.45, z - hd*0.45, 0.55);
+  tree(x + hw*0.45, z + hd*0.45, 0.5);
+  if (w > 14) tree(x + hw*0.45, z - hd*0.45, 0.45);
+}
+
+// ═══════════════════════════════════════════════
 //  STREET LAMP HELPER
 // ═══════════════════════════════════════════════
 function streetLamp(x, z) {
@@ -465,7 +490,7 @@ function cityRoad(x, z, w, d) {
 mkBox(600, 1, 600, MAT.dirtOuter, 0, -0.5, 0);   // far ground
 // City paved ground covering outer zones
 mkBox(280, 0.28, 280, MAT.cityGround, 0, 0.14, 0);
-mkBox(260, 0.3,  200, MAT.dirt,       0, 0.15, 0);  // inner district ground (on top)
+mkBox(260, 0.3,  200, MAT.cityGround,  0, 0.15, 0);  // inner district ground (on top)
 
 // ═══════════════════════════════════════════════
 //  CITY ROAD NETWORK
@@ -888,6 +913,71 @@ buildRect(95,110, 11,8, 5.5,{ gable:true, wallMat:MAT.cityWallA, roofMat:MAT.cit
   wins:[{face:'n',pos:-2,sw:1.8,sh:1.1},{face:'n',pos:2,sw:1.8,sh:1.1}], door:{face:'s',pos:0},
 });
 buildTower(118,118, 2.5,10,{ wallMat:MAT.perimTower, roofMat:MAT.cityRoofC });
+
+// ═══════════════════════════════════════════════
+//  POCKET GARDENS  (fill dirt gaps between buildings)
+// ═══════════════════════════════════════════════
+
+// NORTH district — gaps between building rows
+pocketGarden(-18, -97, 14, 10);   // centre gap row A
+pocketGarden( 18, -97, 14, 10);
+pocketGarden(-62, -97, 10,  9);   // west gap
+pocketGarden( 62, -97, 10,  9);   // east gap
+pocketGarden(-18,-114, 16, 10);   // centre gap row B
+pocketGarden( 80,-114, 12,  9);
+pocketGarden(-50,-114, 12,  9);
+
+// SOUTH district — gaps around market plaza
+pocketGarden(-20, 110, 14, 10);
+pocketGarden( 20, 110, 14, 10);
+pocketGarden(-75, 100, 12,  9);
+pocketGarden( 75, 100, 12,  9);
+
+// WEST district — gaps beside park
+pocketGarden(-83, -33, 10, 12);
+pocketGarden(-83,  33, 10, 12);
+pocketGarden(-113, -33, 10, 12);
+pocketGarden(-113,  33, 10, 12);
+
+// EAST district — gaps between warehouses
+pocketGarden(110,  0, 12, 12);
+pocketGarden( 82, -30, 14, 10);
+pocketGarden( 82,  30, 14, 10);
+
+// CORNER gaps
+pocketGarden(-105, -88, 11,  9);  // NW
+pocketGarden( 112, -88, 11,  9);  // NE
+pocketGarden(-105,  88, 11,  9);  // SW
+pocketGarden( 112,  88, 11,  9);  // SE
+
+// NORTH — extra fill between row A and row B
+pocketGarden(-100, -97, 12, 9);
+pocketGarden( 100, -97, 12, 9);
+pocketGarden(  0,  -97, 12, 9);
+pocketGarden(-30, -114, 12, 9);
+pocketGarden( 30, -114, 12, 9);
+
+// SOUTH — extra fill outer edges
+pocketGarden(-50, 110, 12, 9);
+pocketGarden( 50, 110, 12, 9);
+pocketGarden(-100, 110, 12, 9);
+pocketGarden( 100, 110, 12, 9);
+
+// WEST — outer strip fills
+pocketGarden(-97, -68, 12, 10);
+pocketGarden(-97,  68, 12, 10);
+pocketGarden(-83,   0, 12, 10);
+
+// EAST — outer strip fills
+pocketGarden( 97, -68, 12, 10);
+pocketGarden( 97,  68, 12, 10);
+pocketGarden( 82,   0, 14, 10);
+
+// Inner compound transition strip — hides dirt edge around inner zone
+pocketGarden(-55, -55, 10, 8);
+pocketGarden( 55, -55, 10, 8);
+pocketGarden(-55,  55, 10, 8);
+pocketGarden( 55,  55, 10, 8);
 
 // ═══════════════════════════════════════════════
 //  TREES
