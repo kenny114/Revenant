@@ -115,11 +115,6 @@ const MAT = {
   bRoofGable: new THREE.MeshLambertMaterial({ color: 0xa8a49e }),
   bpLine:     new THREE.LineBasicMaterial({ color: 0x2266ee }),
   bpGlass:    new THREE.MeshBasicMaterial({ color: 0x4499ff, transparent: true, opacity: 0.22, side: THREE.DoubleSide }),
-  intFloor:   new THREE.MeshLambertMaterial({ color: 0xd8d0c0, side: THREE.FrontSide }),
-  intWall:    new THREE.MeshLambertMaterial({ color: 0xe0dbd2, side: THREE.DoubleSide }),
-  intDivider: new THREE.MeshLambertMaterial({ color: 0xccc8c0, side: THREE.DoubleSide }),
-  furniture:  new THREE.MeshLambertMaterial({ color: 0x8a7255 }),
-  crate:      new THREE.MeshLambertMaterial({ color: 0xb8894a }),
   // outer district buildings – slightly warmer tone
   obWall:     new THREE.MeshLambertMaterial({ color: 0xcec8be }),
   obRoof:     new THREE.MeshLambertMaterial({ color: 0xa09890 }),
@@ -252,181 +247,6 @@ function posts(x, z, w, d, h) {
 }
 
 // ═══════════════════════════════════════════════
-//  INTERIOR SYSTEM
-// ═══════════════════════════════════════════════
-const WT_INT = 0.35; // interior wall thickness
-
-// Hollow-wall building: 4 wall panels with a door gap, interior floor, dividers, furniture
-function buildInterior(bx, bz, bw, bd, bh, doorFace, doorPos, rooms, wm) {
-  wm = wm || MAT.intWall;
-  doorPos = doorPos || 0;
-  const dw = 2.3, dh = bh * 0.65;
-  const hw = bw / 2, hd = bd / 2;
-  const t = WT_INT;
-
-  // ── Interior floor (slightly above ground)
-  mkBox(bw - t*2, 0.12, bd - t*2, MAT.intFloor, bx, 0.18, bz);
-
-  // ── Ceiling (thin, seen from inside when flying)
-  mkBox(bw - t*2, 0.12, bd - t*2, MAT.intFloor, bx, bh - 0.08, bz);
-
-  // ── Four hollow walls: each side = two segments flanking the door gap (or solid if no door on that face)
-  function wallSeg(wx, wy, wz, ww, wh, wd, ry) {
-    const m = new THREE.Mesh(new THREE.BoxGeometry(ww, wh, wd), wm);
-    m.position.set(wx, wy, wz);
-    if (ry) m.rotation.y = ry;
-    m.castShadow = true; m.receiveShadow = true;
-    scene.add(m);
-  }
-
-  // Helper: split a wall of length L at position p (relative to wall centre) with gap dw
-  // Returns two segment lengths and their offsets
-  function splitWall(L, p, gap) {
-    const leftLen  = L/2 + p - gap/2;
-    const rightLen = L/2 - p - gap/2;
-    const leftOff  = -L/2 + leftLen/2;
-    const rightOff =  L/2 - rightLen/2;
-    return [[leftLen, leftOff], [rightLen, rightOff]];
-  }
-
-  // North wall (z = bz - hd)
-  if (doorFace === 'n') {
-    const segs = splitWall(bw, doorPos, dw);
-    segs.forEach(([len, off]) => {
-      if (len > 0.1) wallSeg(bx + off, bh/2, bz - hd, len, bh, t);
-    });
-    // door lintel above gap
-    wallSeg(bx + doorPos, bh - (bh-dh)/2, bz - hd, dw, bh - dh, t);
-    addColWall(bx - hw, bz - hd, bw, t, doorPos, dw, 'x');
-  } else {
-    wallSeg(bx, bh/2, bz - hd, bw, bh, t);
-    addCol(bx, bz - hd, bw, t);
-  }
-  // South wall (z = bz + hd)
-  if (doorFace === 's') {
-    const segs = splitWall(bw, doorPos, dw);
-    segs.forEach(([len, off]) => {
-      if (len > 0.1) wallSeg(bx + off, bh/2, bz + hd, len, bh, t);
-    });
-    wallSeg(bx + doorPos, bh - (bh-dh)/2, bz + hd, dw, bh - dh, t);
-    addColWall(bx - hw, bz + hd, bw, t, doorPos, dw, 'x');
-  } else {
-    wallSeg(bx, bh/2, bz + hd, bw, bh, t);
-    addCol(bx, bz + hd, bw, t);
-  }
-  // West wall (x = bx - hw)
-  if (doorFace === 'w') {
-    const segs = splitWall(bd, doorPos, dw);
-    segs.forEach(([len, off]) => {
-      if (len > 0.1) wallSeg(bx - hw, bh/2, bz + off, t, bh, len);
-    });
-    wallSeg(bx - hw, bh - (bh-dh)/2, bz + doorPos, t, bh - dh, dw);
-    addColWall(bx - hw, bz - hd, t, bd, doorPos, dw, 'z');
-  } else {
-    wallSeg(bx - hw, bh/2, bz, t, bh, bd);
-    addCol(bx - hw, bz, t, bd);
-  }
-  // East wall (x = bx + hw)
-  if (doorFace === 'e') {
-    const segs = splitWall(bd, doorPos, dw);
-    segs.forEach(([len, off]) => {
-      if (len > 0.1) wallSeg(bx + hw, bh/2, bz + off, t, bh, len);
-    });
-    wallSeg(bx + hw, bh - (bh-dh)/2, bz + doorPos, t, bh - dh, dw);
-    addColWall(bx + hw, bz - hd, t, bd, doorPos, dw, 'z');
-  } else {
-    wallSeg(bx + hw, bh/2, bz, t, bh, bd);
-    addCol(bx + hw, bz, t, bd);
-  }
-
-  // ── Interior room dividers
-  if (rooms) rooms.forEach(r => {
-    if (r.axis === 'x') {
-      const rx = bx + (-bw/2 + bw * r.pct);
-      // Leave a doorway gap in the divider
-      const gpct = r.gap || 0;
-      const gLen = r.gapW || 2.5;
-      const dSegs = splitWall(bd - t*2, gpct, gLen);
-      dSegs.forEach(([len, off]) => {
-        if (len > 0.1) {
-          const m = new THREE.Mesh(new THREE.BoxGeometry(t, bh - 0.4, len), MAT.intDivider);
-          m.position.set(rx, (bh-0.4)/2, bz + off);
-          m.castShadow = true; m.receiveShadow = true;
-          scene.add(m);
-        }
-      });
-      // lintel
-      mkBox(t, bh - dh - 0.1, gLen, MAT.intDivider, rx, bh - (bh-dh)/2, bz + gpct);
-    } else {
-      const rz = bz + (-bd/2 + bd * r.pct);
-      const gpct = r.gap || 0;
-      const gLen = r.gapW || 2.5;
-      const dSegs = splitWall(bw - t*2, gpct, gLen);
-      dSegs.forEach(([len, off]) => {
-        if (len > 0.1) {
-          const m = new THREE.Mesh(new THREE.BoxGeometry(len, bh - 0.4, t), MAT.intDivider);
-          m.position.set(bx + off, (bh-0.4)/2, rz);
-          m.castShadow = true; m.receiveShadow = true;
-          scene.add(m);
-        }
-      });
-      mkBox(gLen, bh - dh - 0.1, t, MAT.intDivider, bx + gpct, bh - (bh-dh)/2, rz);
-    }
-  });
-
-  // ── Furniture: scatter tables and crates using deterministic positions
-  const seed = (bx * 13 + bz * 7) | 0;
-  function seededRand(i) {
-    let s = seed + i * 2654435761;
-    s ^= s >>> 16; s = (s * 0x45d9f3b) | 0; s ^= s >>> 16;
-    return (s >>> 0) / 0xFFFFFFFF;
-  }
-  const furnitureSlots = [
-    [-hw*0.55, -hd*0.55], [hw*0.55, -hd*0.55],
-    [-hw*0.55,  hd*0.55], [hw*0.55,  hd*0.55],
-    [0, -hd*0.5], [0, hd*0.5],
-  ];
-  furnitureSlots.forEach(([ox, oz], i) => {
-    const r = seededRand(i);
-    const fx = bx + ox, fz = bz + oz;
-    // keep away from door
-    const nearDoor = (doorFace==='n'&&oz<-hd*0.3) || (doorFace==='s'&&oz>hd*0.3) ||
-                     (doorFace==='w'&&ox<-hw*0.3) || (doorFace==='e'&&ox>hw*0.3);
-    if (nearDoor && i < 2) return;
-    if (r < 0.4) {
-      // Table
-      mkBox(1.8, 0.08, 1.1, MAT.furniture, fx, 1.2, fz);
-      mkBox(0.1, 1.1, 0.1, MAT.furniture, fx-0.75, 0.6, fz-0.4);
-      mkBox(0.1, 1.1, 0.1, MAT.furniture, fx+0.75, 0.6, fz-0.4);
-      mkBox(0.1, 1.1, 0.1, MAT.furniture, fx-0.75, 0.6, fz+0.4);
-      mkBox(0.1, 1.1, 0.1, MAT.furniture, fx+0.75, 0.6, fz+0.4);
-    } else if (r < 0.7) {
-      // Crate stack
-      mkBox(1.1, 1.1, 1.1, MAT.crate, fx, 0.55, fz);
-      if (r > 0.6) mkBox(1.1, 1.1, 1.1, MAT.crate, fx, 1.65, fz);
-    }
-    // chairs/stools at tables left to visual noise — keeping it clean
-  });
-}
-
-// Additive wall colliders with a door gap cut out
-function addColWall(startX, startZ, wallW, wallD, gapCenter, gapW, axis) {
-  // axis='x': wall runs along X, gap at gapCenter from wall centre in X
-  // axis='z': wall runs along Z, gap at gapCenter from wall centre in Z
-  const half = axis === 'x' ? wallW/2 : wallD/2;
-  const g0 = gapCenter - gapW/2, g1 = gapCenter + gapW/2;
-  const seg1Len = half + g0;
-  const seg2Len = half - g1;
-  if (axis === 'x') {
-    if (seg1Len > 0.05) addCol(startX + seg1Len/2, startZ, seg1Len, wallD);
-    if (seg2Len > 0.05) addCol(startX + wallW - seg2Len/2, startZ, seg2Len, wallD);
-  } else {
-    if (seg1Len > 0.05) addCol(startX, startZ + seg1Len/2, wallW, seg1Len);
-    if (seg2Len > 0.05) addCol(startX, startZ + wallD - seg2Len/2, wallW, seg2Len);
-  }
-}
-
-// ═══════════════════════════════════════════════
 //  BUILDING TYPES
 // ═══════════════════════════════════════════════
 
@@ -436,16 +256,8 @@ function buildRect(x, z, w, d, h, opts) {
   const wm  = opts.wallMat  || MAT.bWall;
   const rm  = opts.roofMat  || MAT.bRoof;
   const gm  = opts.gableMat || MAT.bRoofGable;
-
-  // Hollow interior walls with walkable interior
-  const doorFace = opts.door ? opts.door.face : 's';
-  const doorPos  = opts.door ? (opts.door.pos || 0) : 0;
-  buildInterior(x, z, w, d, h, doorFace, doorPos,
-    opts.rooms ? opts.rooms.map(r => ({ axis: r.axis, pct: r.pct })) : null,
-    wm
-  );
-
-  // Roof / gable (exterior top)
+  mkBox(w, h, d, wm, x, h/2, z);
+  edges(w, h, d, x, h/2, z);
   if (opts.gable) {
     mkGable(w, d, h*0.58, x, h, z, gm);
   } else {
@@ -453,27 +265,26 @@ function buildRect(x, z, w, d, h, opts) {
     edges(w+0.4, 0.55, d+0.4, x, h+0.28, z);
     edges(w+1.0, 0.7,  d+1.0, x, h+0.5,  z);
   }
-  // Blueprint edge outline (exterior silhouette only)
-  edges(w, h, d, x, h/2, z);
-
+  if (opts.rooms) opts.rooms.forEach(r => {
+    if (r.axis==='x') edges(0.12, h-0.3, d-0.3, x + (-w/2+w*r.pct), h/2, z);
+    else              edges(w-0.3, h-0.3, 0.12,  x, h/2, z + (-d/2+d*r.pct));
+  });
   if (opts.wins) opts.wins.forEach(wn =>
     mkWindow(x, z, w, d, h, wn.face, wn.pos||0, wn.sw, wn.sh, wn.wy)
   );
   if (opts.door) mkDoor(x, z, w, d, h, opts.door.face, opts.door.pos||0, opts.door.dw, opts.door.dh);
   posts(x, z, w, d, h);
-  // No solid box collider — buildInterior registers per-wall colliders
+  addCol(x, z, w+0.5, d+0.5);
 }
 
 // ── Type B: L-shape house (two boxes joined)
 function buildL(x, z, w1, d1, w2, d2, h, corner, opts) {
   opts = opts || {};
+  // corner: 'ne'|'nw'|'se'|'sw' — which corner the wing extends from
   const wm = opts.wallMat || MAT.bWall;
   const rm = opts.roofMat || MAT.bRoof;
-
-  // Door goes on main block
-  const doorFace = opts.door ? opts.door.face : 's';
-  const doorPos  = opts.door ? (opts.door.pos || 0) : 0;
-  buildInterior(x, z, w1, d1, h, doorFace, doorPos, null, wm);
+  // Main block at x,z
+  mkBox(w1, h, d1, wm, x, h/2, z);
   edges(w1, h, d1, x, h/2, z);
   mkBox(w1+0.4, 0.55, d1+0.4, rm, x, h+0.28, z);
   edges(w1+0.4, 0.55, d1+0.4, x, h+0.28, z);
@@ -485,10 +296,7 @@ function buildL(x, z, w1, d1, w2, d2, h, corner, opts) {
   if (corner==='nw') { wx = x - w1/2 - w2/2;  wz = z - d1/2 + d2/2; }
   if (corner==='se') { wx = x + w1/2 + w2/2;  wz = z + d1/2 - d2/2; }
   if (corner==='sw') { wx = x - w1/2 - w2/2;  wz = z + d1/2 - d2/2; }
-
-  // Wing gets its own open entrance toward main block
-  const wingDoor = corner==='ne'||corner==='se' ? 'w' : 'e';
-  buildInterior(wx, wz, w2, d2, h-0.5, wingDoor, 0, null, wm);
+  mkBox(w2, h-0.5, d2, wm, wx, (h-0.5)/2, wz);
   edges(w2, h-0.5, d2, wx, (h-0.5)/2, wz);
   mkBox(w2+0.4, 0.55, d2+0.4, rm, wx, h-0.5+0.28, wz);
   edges(w2+0.4, 0.55, d2+0.4, wx, h-0.5+0.28, wz);
@@ -506,6 +314,8 @@ function buildL(x, z, w1, d1, w2, d2, h, corner, opts) {
     const df = opts.door;
     mkDoor(x, z, w1, d1, h, df.face, df.pos||0, df.dw, df.dh);
   }
+  addCol(x, z, w1+0.5, d1+0.5);
+  addCol(wx, wz, w2+0.5, d2+0.5);
 }
 
 // ── Type C: Watchtower (tall cylinder base + box top)
@@ -538,7 +348,7 @@ function buildCabin(x, z, opts) {
   opts = opts || {};
   const w=8, d=7, h=4.5;
   const wm = opts.wallMat || MAT.bWall;
-  buildInterior(x, z, w, d, h, 's', 0, null, wm);
+  mkBox(w, h, d, wm, x, h/2, z);
   edges(w, h, d, x, h/2, z);
   mkGable(w, d, h*0.7, x, h, z, opts.gableMat||MAT.bRoofGable);
   mkWindow(x, z, w, d, h, 'n',  1.5, 1.6, 1.1);
@@ -546,6 +356,7 @@ function buildCabin(x, z, opts) {
   mkWindow(x, z, w, d, h, 'e',  0,   1.6, 1.1);
   mkDoor(x, z, w, d, h, 's', 0, 2.0);
   posts(x, z, w, d, h);
+  addCol(x, z, w+0.5, d+0.5);
 }
 
 // ── Type E: T-shape (main bar + forward wing)
@@ -553,15 +364,15 @@ function buildT(x, z, w, d, wingW, wingD, h, opts) {
   opts = opts || {};
   const wm = opts.wallMat || MAT.bWall;
   const rm = opts.roofMat || MAT.bRoof;
-  // Main bar — open on south side (connects to wing)
-  buildInterior(x, z, w, d, h, 's', 0, null, wm);
+  // Main bar
+  mkBox(w, h, d, wm, x, h/2, z);
   edges(w, h, d, x, h/2, z);
   mkBox(w+0.4, 0.55, d+0.4, rm, x, h+0.28, z);
   edges(w+0.4, 0.55, d+0.4, x, h+0.28, z);
   posts(x, z, w, d, h);
-  // Forward wing (south) — door on south face
+  // Forward wing (south)
   const wgz = z + d/2 + wingD/2;
-  buildInterior(x, wgz, wingW, wingD, h-1, 's', 0, null, wm);
+  mkBox(wingW, h-1, wingD, wm, x, (h-1)/2, wgz);
   edges(wingW, h-1, wingD, x, (h-1)/2, wgz);
   mkGable(wingW, wingD, (h-1)*0.6, x, h-1, wgz, opts.gableMat||MAT.bRoofGable);
   posts(x, wgz, wingW, wingD, h-1);
@@ -569,6 +380,8 @@ function buildT(x, z, w, d, wingW, wingD, h, opts) {
     mkWindow(x, z, w, d, h, wn.face, wn.pos||0, wn.sw, wn.sh, wn.wy);
   });
   mkDoor(x, wgz, wingW, wingD, h-1, 's', 0, 2.2);
+  addCol(x, z, w+0.5, d+0.5);
+  addCol(x, wgz, wingW+0.5, wingD+0.5);
 }
 
 // ── Type F: Compound inner building (same as before, flat roof)
