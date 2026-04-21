@@ -1,0 +1,832 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Compound – Lobby</title>
+<style>
+* { margin:0; padding:0; box-sizing:border-box; }
+body { background:#1a1a1a; overflow:hidden; font-family:monospace; }
+canvas { display:block; }
+
+/* ── HUD ── */
+#hud {
+  position:fixed; bottom:18px; left:50%; transform:translateX(-50%);
+  color:#fff; font:11px/1.8 monospace;
+  background:rgba(0,0,0,0.55); padding:6px 18px; border-radius:8px;
+  text-align:center; pointer-events:none; user-select:none;
+}
+
+/* ── LOBBY UI PANEL ── */
+#lobby-ui {
+  position:fixed; top:0; right:0; width:300px; height:100vh;
+  background:rgba(10,10,18,0.88);
+  border-left:1px solid rgba(255,255,255,0.08);
+  display:flex; flex-direction:column;
+  padding:0; overflow:hidden;
+}
+
+/* header */
+#lobby-header {
+  background:rgba(255,255,255,0.04);
+  padding:16px 20px 14px;
+  border-bottom:1px solid rgba(255,255,255,0.07);
+}
+#lobby-header h1 {
+  font:700 15px monospace; color:#e8e8e8; letter-spacing:3px; text-transform:uppercase;
+}
+#lobby-header .sub {
+  font:11px monospace; color:#667; margin-top:2px;
+}
+#online-count {
+  display:inline-block; color:#4dffb4; font:700 11px monospace;
+}
+
+/* character select */
+#char-section {
+  padding:14px 20px 12px;
+  border-bottom:1px solid rgba(255,255,255,0.06);
+}
+#char-section h2 { font:600 10px monospace; color:#888; letter-spacing:2px; text-transform:uppercase; margin-bottom:10px; }
+#char-cards {
+  display:flex; gap:8px;
+}
+.char-card {
+  flex:1; background:rgba(255,255,255,0.04); border:1px solid rgba(255,255,255,0.08);
+  border-radius:6px; padding:10px 6px 8px; text-align:center; cursor:pointer;
+  transition:all 0.15s;
+}
+.char-card:hover { background:rgba(255,255,255,0.09); border-color:rgba(255,255,255,0.18); }
+.char-card.selected { background:rgba(77,255,180,0.1); border-color:#4dffb4; }
+.char-icon { font-size:22px; display:block; margin-bottom:4px; }
+.char-name { font:700 9px monospace; color:#ccc; text-transform:uppercase; letter-spacing:1px; }
+.char-role { font:10px monospace; color:#555; margin-top:2px; }
+
+/* players list */
+#players-section {
+  flex:1; display:flex; flex-direction:column; overflow:hidden;
+  padding:14px 20px 0;
+}
+#players-section h2 { font:600 10px monospace; color:#888; letter-spacing:2px; text-transform:uppercase; margin-bottom:10px; }
+#player-list {
+  flex:1; overflow-y:auto; display:flex; flex-direction:column; gap:6px;
+}
+#player-list::-webkit-scrollbar { width:3px; }
+#player-list::-webkit-scrollbar-track { background:transparent; }
+#player-list::-webkit-scrollbar-thumb { background:#333; border-radius:2px; }
+
+.player-row {
+  display:flex; align-items:center; gap:10px;
+  background:rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.05);
+  border-radius:5px; padding:7px 10px;
+  animation:fadeIn 0.3s ease;
+}
+.player-row.you { border-color:rgba(77,255,180,0.25); background:rgba(77,255,180,0.05); }
+@keyframes fadeIn { from{opacity:0;transform:translateY(4px)} to{opacity:1;transform:translateY(0)} }
+.p-dot { width:7px; height:7px; border-radius:50%; flex-shrink:0; }
+.p-dot.green  { background:#4dffb4; box-shadow:0 0 5px #4dffb4; }
+.p-dot.yellow { background:#ffdd44; box-shadow:0 0 5px #ffdd44; }
+.p-dot.blue   { background:#44aaff; box-shadow:0 0 5px #44aaff; }
+.p-dot.red    { background:#ff6655; box-shadow:0 0 5px #ff6655; }
+.p-name { font:700 11px monospace; color:#ddd; flex:1; }
+.p-char { font:10px monospace; color:#555; }
+.p-badge {
+  font:700 8px monospace; color:#4dffb4; letter-spacing:1px; text-transform:uppercase;
+  background:rgba(77,255,180,0.12); border:1px solid rgba(77,255,180,0.3);
+  padding:1px 5px; border-radius:3px;
+}
+.p-badge.leader { color:#ffdd44; background:rgba(255,221,68,0.1); border-color:rgba(255,221,68,0.3); }
+
+/* team */
+#team-section {
+  padding:12px 20px;
+  border-top:1px solid rgba(255,255,255,0.06);
+  border-bottom:1px solid rgba(255,255,255,0.06);
+}
+#team-section h2 { font:600 10px monospace; color:#888; letter-spacing:2px; text-transform:uppercase; margin-bottom:10px; }
+.team-slots {
+  display:flex; gap:6px;
+}
+.team-slot {
+  flex:1; height:32px; border-radius:5px; border:1px dashed rgba(255,255,255,0.12);
+  background:rgba(255,255,255,0.02); display:flex; align-items:center;
+  justify-content:center; font:10px monospace; color:#444; transition:all 0.2s;
+  cursor:pointer;
+}
+.team-slot.filled { border-style:solid; border-color:rgba(77,255,180,0.25); color:#7effd4; background:rgba(77,255,180,0.06); }
+.team-slot.filled:hover { background:rgba(77,255,180,0.1); }
+
+/* action buttons */
+#actions {
+  padding:14px 20px 20px;
+  display:flex; flex-direction:column; gap:8px;
+}
+.btn {
+  width:100%; padding:10px; border-radius:6px; border:none; cursor:pointer;
+  font:700 11px monospace; letter-spacing:2px; text-transform:uppercase;
+  transition:all 0.15s;
+}
+#btn-start {
+  background:#4dffb4; color:#0a1a12;
+}
+#btn-start:hover { background:#6fffca; transform:translateY(-1px); box-shadow:0 4px 20px rgba(77,255,180,0.35); }
+#btn-start:active { transform:translateY(0); }
+#btn-team {
+  background:rgba(255,255,255,0.06); color:#aaa;
+  border:1px solid rgba(255,255,255,0.1);
+}
+#btn-team:hover { background:rgba(255,255,255,0.1); color:#ddd; }
+
+/* chat */
+#chat-section {
+  display:none;
+  position:fixed; bottom:60px; left:20px; width:280px;
+  background:rgba(10,10,18,0.85); border:1px solid rgba(255,255,255,0.08);
+  border-radius:8px; overflow:hidden;
+}
+#chat-messages {
+  height:140px; overflow-y:auto; padding:10px 12px;
+  display:flex; flex-direction:column; gap:4px;
+}
+#chat-messages::-webkit-scrollbar { width:3px; }
+#chat-messages::-webkit-scrollbar-thumb { background:#333; }
+.chat-msg { font:11px monospace; color:#aaa; line-height:1.5; }
+.chat-msg .cn { color:#4dffb4; }
+.chat-msg .cn.other1 { color:#ffdd44; }
+.chat-msg .cn.other2 { color:#44aaff; }
+.chat-msg .cn.other3 { color:#ff9944; }
+#chat-input-row {
+  display:flex; border-top:1px solid rgba(255,255,255,0.07);
+}
+#chat-input {
+  flex:1; background:transparent; border:none; outline:none;
+  color:#eee; font:11px monospace; padding:8px 12px;
+}
+#chat-send {
+  background:rgba(77,255,180,0.15); border:none; color:#4dffb4;
+  font:700 10px monospace; padding:0 12px; cursor:pointer; letter-spacing:1px;
+}
+#chat-send:hover { background:rgba(77,255,180,0.25); }
+
+/* chat toggle */
+#chat-toggle {
+  position:fixed; bottom:18px; left:20px;
+  background:rgba(10,10,18,0.8); border:1px solid rgba(255,255,255,0.1);
+  color:#888; font:700 10px monospace; padding:6px 14px;
+  border-radius:6px; cursor:pointer; letter-spacing:1px; text-transform:uppercase;
+  transition:all 0.15s;
+}
+#chat-toggle:hover { color:#ddd; border-color:rgba(255,255,255,0.2); }
+#chat-toggle .unread {
+  display:none; background:#4dffb4; color:#000;
+  border-radius:50%; width:14px; height:14px; font-size:8px;
+  line-height:14px; text-align:center; margin-left:6px;
+  display:inline-block;
+}
+
+/* toast */
+#toast {
+  position:fixed; top:20px; left:50%; transform:translateX(-50%) translateY(-60px);
+  background:rgba(77,255,180,0.15); border:1px solid rgba(77,255,180,0.35);
+  color:#4dffb4; font:700 11px monospace; padding:10px 24px; border-radius:8px;
+  letter-spacing:1px; transition:transform 0.3s ease;
+  pointer-events:none;
+}
+#toast.show { transform:translateX(-50%) translateY(0); }
+
+/* map name */
+#map-label {
+  position:fixed; top:20px; right:320px;
+  color:rgba(255,255,255,0.3); font:10px monospace; letter-spacing:2px;
+  text-transform:uppercase; user-select:none;
+}
+</style>
+</head>
+<body>
+<div id="toast">TEAM FORMED</div>
+<div id="map-label">MAP: COMPOUND</div>
+
+<!-- 3D LOBBY SCENE -->
+<div id="hud">WASD — Move &nbsp;|&nbsp; Mouse — Look &nbsp;|&nbsp; Click — Lock &nbsp;|&nbsp; Space — Jump</div>
+
+<!-- SIDEBAR -->
+<div id="lobby-ui">
+  <div id="lobby-header">
+    <h1>Compound <span style="color:#4dffb4">Lobby</span></h1>
+    <div class="sub"><span id="online-count">6</span> players online</div>
+  </div>
+
+  <div id="char-section">
+    <h2>Character</h2>
+    <div id="char-cards">
+      <div class="char-card selected" data-char="scout" onclick="selectChar(this)">
+        <span class="char-icon">🏃</span>
+        <div class="char-name">Scout</div>
+        <div class="char-role">Fast</div>
+      </div>
+      <div class="char-card" data-char="heavy" onclick="selectChar(this)">
+        <span class="char-icon">🛡️</span>
+        <div class="char-name">Heavy</div>
+        <div class="char-role">Tank</div>
+      </div>
+      <div class="char-card" data-char="sniper" onclick="selectChar(this)">
+        <span class="char-icon">🎯</span>
+        <div class="char-name">Sniper</div>
+        <div class="char-role">Range</div>
+      </div>
+    </div>
+  </div>
+
+  <div id="players-section">
+    <h2>Players</h2>
+    <div id="player-list">
+      <div class="player-row you">
+        <div class="p-dot green"></div>
+        <div class="p-name">You</div>
+        <div class="p-char">Scout</div>
+        <div class="p-badge">You</div>
+      </div>
+    </div>
+  </div>
+
+  <div id="team-section">
+    <h2>Team <span style="color:#555;font-weight:400">(0/4)</span></h2>
+    <div class="team-slots">
+      <div class="team-slot filled" id="slot0">You</div>
+      <div class="team-slot" id="slot1">+</div>
+      <div class="team-slot" id="slot2">+</div>
+      <div class="team-slot" id="slot3">+</div>
+    </div>
+  </div>
+
+  <div id="actions">
+    <button class="btn" id="btn-team" onclick="inviteRandom()">Invite Player</button>
+    <button class="btn" id="btn-start" onclick="startGame()">Start Game</button>
+  </div>
+</div>
+
+<!-- CHAT -->
+<div id="chat-section">
+  <div id="chat-messages"></div>
+  <div id="chat-input-row">
+    <input id="chat-input" type="text" placeholder="say something..." maxlength="80" />
+    <button id="chat-send" onclick="sendChat()">Send</button>
+  </div>
+</div>
+<button id="chat-toggle" onclick="toggleChat()">Chat <span class="unread" id="unread-badge" style="display:none">0</span></button>
+
+<script src="three.min.js"></script>
+<script>
+(function(){
+
+// ═══════════════════════════════════════════════
+//  RENDERER
+// ═══════════════════════════════════════════════
+const renderer = new THREE.WebGLRenderer({ antialias:true });
+renderer.setSize(innerWidth, innerHeight);
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+document.body.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x0d1117);
+scene.fog = new THREE.FogExp2(0x0d1117, 0.012);
+
+const camera = new THREE.PerspectiveCamera(68, innerWidth/innerHeight, 0.1, 300);
+
+window.addEventListener('resize', ()=>{
+  camera.aspect = innerWidth/innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+});
+
+// ═══════════════════════════════════════════════
+//  LIGHTING — night / neon vibe
+// ═══════════════════════════════════════════════
+scene.add(new THREE.AmbientLight(0x1a2a40, 3.5));
+
+// overhead fill — soft warm white like indoor ceiling lights
+const overhead = new THREE.DirectionalLight(0xddeeff, 1.4);
+overhead.position.set(0, 20, 0);
+scene.add(overhead);
+
+// cool blue directional from side
+const moon = new THREE.DirectionalLight(0x6699cc, 1.2);
+moon.position.set(-40, 80, 30);
+moon.castShadow = true;
+moon.shadow.mapSize.width = moon.shadow.mapSize.height = 1024;
+moon.shadow.camera.left = moon.shadow.camera.bottom = -60;
+moon.shadow.camera.right = moon.shadow.camera.top = 60;
+moon.shadow.camera.far = 200;
+moon.shadow.bias = -0.001;
+scene.add(moon);
+
+// neon accent lights — wider radius, higher intensity
+function addPointLight(color, intensity, x, y, z, dist=32){
+  const l = new THREE.PointLight(color, intensity, dist, 1.5);
+  l.position.set(x,y,z);
+  scene.add(l);
+}
+addPointLight(0x00ffaa, 8,    0, 4,   0);      // center fountain
+addPointLight(0x4488ff, 6,  -10, 3,  -10);     // left-back corner
+addPointLight(0x4488ff, 6,   10, 3,  -10);     // right-back corner
+addPointLight(0x4488ff, 5,  -10, 3,   10);     // left-front corner
+addPointLight(0x4488ff, 5,   10, 3,   10);     // right-front corner
+addPointLight(0xff6644, 5,    0, 3,   14);     // front wall wash
+addPointLight(0xff6644, 5,    0, 3,  -14);     // back wall wash
+addPointLight(0xffbb00, 5,  -14, 3,   0);      // left wall
+addPointLight(0xffbb00, 5,   14, 3,   0);      // right wall
+addPointLight(0x00ffaa, 4,    0, 7,   0);      // ceiling center bounce
+
+// ═══════════════════════════════════════════════
+//  MATERIALS
+// ═══════════════════════════════════════════════
+const M = {
+  floor:   new THREE.MeshLambertMaterial({ color:0x111820 }),
+  tile:    new THREE.MeshLambertMaterial({ color:0x1a2230 }),
+  wall:    new THREE.MeshLambertMaterial({ color:0x0e1520 }),
+  wallTrim:new THREE.MeshLambertMaterial({ color:0x1d2d42 }),
+  neonG:   new THREE.MeshBasicMaterial({ color:0x00ffaa }),
+  neonB:   new THREE.MeshBasicMaterial({ color:0x4488ff }),
+  neonO:   new THREE.MeshBasicMaterial({ color:0xff6633 }),
+  neonY:   new THREE.MeshBasicMaterial({ color:0xffcc00 }),
+  dark:    new THREE.MeshLambertMaterial({ color:0x080c12 }),
+  bench:   new THREE.MeshLambertMaterial({ color:0x1e3040 }),
+  benchTop:new THREE.MeshLambertMaterial({ color:0x243a50 }),
+  post:    new THREE.MeshLambertMaterial({ color:0x0d1520 }),
+  glass:   new THREE.MeshLambertMaterial({ color:0x002244, transparent:true, opacity:0.4 }),
+  carpet:  new THREE.MeshLambertMaterial({ color:0x1a1228 }),
+  pBody:   new THREE.MeshLambertMaterial({ color:0x2255aa }),
+  pSkin:   new THREE.MeshLambertMaterial({ color:0xddaa88 }),
+  pLegs:   new THREE.MeshLambertMaterial({ color:0x1a1a2a }),
+  pBody2:  new THREE.MeshLambertMaterial({ color:0xaa3322 }),
+  pBody3:  new THREE.MeshLambertMaterial({ color:0x226622 }),
+  pBody4:  new THREE.MeshLambertMaterial({ color:0x885522 }),
+};
+
+// ═══════════════════════════════════════════════
+//  HELPERS
+// ═══════════════════════════════════════════════
+function box(w,h,d,mat,x,y,z,rx,ry,rz){
+  const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);
+  m.position.set(x,y,z);
+  if(rx) m.rotation.x=rx;
+  if(ry) m.rotation.y=ry;
+  if(rz) m.rotation.z=rz;
+  m.castShadow=true; m.receiveShadow=true;
+  scene.add(m); return m;
+}
+function cyl(rt,rb,h,mat,x,y,z,seg=12){
+  const m=new THREE.Mesh(new THREE.CylinderGeometry(rt,rb,h,seg),mat);
+  m.position.set(x,y,z);
+  m.castShadow=true; m.receiveShadow=true;
+  scene.add(m); return m;
+}
+
+// ═══════════════════════════════════════════════
+//  LOBBY SCENE — room
+// ═══════════════════════════════════════════════
+
+// floor
+box(50,0.3,50, M.floor, 0,-0.15,0);
+
+// carpet center
+box(12,0.01,12, M.carpet, 0,0.01,0);
+
+// outer walls (simple boxes)
+box(50,8,0.5, M.wall,  0,4,-25);   // back
+box(50,8,0.5, M.wall,  0,4, 25);   // front
+box(0.5,8,50, M.wall, -25,4,  0);  // left
+box(0.5,8,50, M.wall,  25,4,  0);  // right
+// ceiling
+box(50,0.4,50, M.dark, 0,8.2,0);
+
+// wall trim strips — horizontal neon lines
+const trimPositions = [
+  [0,3,-24.7], [0,3,24.7], [-24.7,3,0,0,Math.PI/2], [24.7,3,0,0,Math.PI/2]
+];
+trimPositions.forEach(p=>{
+  const m=new THREE.Mesh(new THREE.BoxGeometry(50,0.06,0.05), M.neonB);
+  m.position.set(p[0],p[1],p[2]);
+  if(p[3]) m.rotation.x=p[3];
+  if(p[4]) m.rotation.y=p[4];
+  scene.add(m);
+});
+
+// wall tiles (recessed panels on back wall)
+for(let i=-2;i<=2;i++){
+  box(5.5,3.5,0.1, M.tile, i*7.5,3,-24.5);
+  // neon edge lines on panels
+  const em=new THREE.Mesh(new THREE.BoxGeometry(5.5,0.05,0.12), M.neonG);
+  em.position.set(i*7.5, 4.7, -24.4);
+  scene.add(em);
+}
+
+// ── FOUNTAIN / CENTERPIECE ──
+cyl(0.15,0.15,3.2, M.post,  0,1.6, 0);         // obelisk base column
+cyl(0.9,1.0,0.15, M.tile,   0,0.07,0, 0,0,0);   // basin rim outer
+cyl(0.75,0.85,0.4, M.wallTrim, 0,0.25,0);        // basin
+cyl(0.5,0.5,0.05,  M.neonG,   0,0.46,0);         // water surface glow
+// top ornament
+cyl(0.25,0.0,0.5,  M.neonG,   0,3.4, 0);
+cyl(0.3,0.3,0.08,  M.neonG,   0,3.15,0);
+// ring around base
+cyl(1.5,1.5,0.06, M.neonG, 0,0.02,0, 0,0,0);
+
+// ── BENCHES ── 4 around fountain
+const benchAngles = [0, Math.PI/2, Math.PI, Math.PI*1.5];
+benchAngles.forEach(a=>{
+  const bx=Math.sin(a)*5.5, bz=Math.cos(a)*5.5;
+  const g=new THREE.Group(); g.position.set(bx,0,bz); g.rotation.y=a; scene.add(g);
+  // seat
+  const seat=new THREE.Mesh(new THREE.BoxGeometry(2.8,0.14,0.7), M.benchTop);
+  seat.position.set(0,0.52,0); seat.castShadow=true; g.add(seat);
+  // legs
+  [-1.1,1.1].forEach(ox=>{
+    const leg=new THREE.Mesh(new THREE.BoxGeometry(0.12,0.5,0.55), M.bench);
+    leg.position.set(ox,0.25,0); g.add(leg);
+  });
+  // backrest
+  const back=new THREE.Mesh(new THREE.BoxGeometry(2.8,0.5,0.1), M.bench);
+  back.position.set(0,0.95,0.28); g.add(back);
+  // neon strip on backrest
+  const strip=new THREE.Mesh(new THREE.BoxGeometry(2.8,0.04,0.03), M.neonB);
+  strip.position.set(0,1.2,0.33); g.add(strip);
+});
+
+// ── CORNER PILLARS ──
+[[-18,0,-18],[-18,0,18],[18,0,-18],[18,0,18]].forEach(([px,,pz])=>{
+  cyl(0.5,0.6,8, M.wallTrim, px,4,pz, 0,0,0, 8);
+  // neon ring on pillar
+  const ring=new THREE.Mesh(new THREE.TorusGeometry(0.6,0.04,8,24), M.neonB);
+  ring.position.set(px,3,pz); ring.rotation.x=Math.PI/2; scene.add(ring);
+  const ring2=new THREE.Mesh(new THREE.TorusGeometry(0.6,0.04,8,24), M.neonB);
+  ring2.position.set(px,5.5,pz); ring2.rotation.x=Math.PI/2; scene.add(ring2);
+});
+
+// ── SIDE ALCOVES — NPC spawn zones ──
+// Left alcove
+box(7,5,4, M.dark, -22,2.5,0);
+box(7,0.1,4, M.carpet, -22,0.05,0);
+// neon arch
+const archL=new THREE.Mesh(new THREE.TorusGeometry(2,0.06,6,18,Math.PI), M.neonO);
+archL.position.set(-18.5,4.5,0); archL.rotation.z=Math.PI; scene.add(archL);
+// Right alcove
+box(7,5,4, M.dark, 22,2.5,0);
+box(7,0.1,4, M.carpet, 22,0.05,0);
+const archR=new THREE.Mesh(new THREE.TorusGeometry(2,0.06,6,18,Math.PI), M.neonO);
+archR.position.set(18.5,4.5,0); archR.rotation.z=Math.PI; scene.add(archR);
+
+// ── BACK ENTRY ARCH ──
+const archBack=new THREE.Mesh(new THREE.TorusGeometry(3,0.07,6,24,Math.PI), M.neonG);
+archBack.position.set(0,6.0,-24.5); archBack.rotation.z=Math.PI; scene.add(archBack);
+// arch glow strip above door
+const archStrip=new THREE.Mesh(new THREE.BoxGeometry(6,0.06,0.08), M.neonG);
+archStrip.position.set(0,3,-24.6); scene.add(archStrip);
+// door panels (frosted glass look)
+box(2.8,5.8,0.1, M.glass, -1.5,3,-24.5);
+box(2.8,5.8,0.1, M.glass,  1.5,3,-24.5);
+
+// ── FRONT ENTRY (where players walk in) ──
+const archFront=new THREE.Mesh(new THREE.TorusGeometry(3,0.07,6,24,Math.PI), M.neonY);
+archFront.position.set(0,6.0,24.5); archFront.rotation.z=Math.PI; scene.add(archFront);
+box(2.8,5.8,0.1, M.glass, -1.5,3,24.5);
+box(2.8,5.8,0.1, M.glass,  1.5,3,24.5);
+
+// ── FLOOR LINES (guide lines on floor) ──
+for(let i=-2;i<=2;i++){
+  const fl=new THREE.Mesh(new THREE.BoxGeometry(0.04,0.02,50), M.neonB);
+  fl.position.set(i*6,0.02,0); scene.add(fl);
+}
+// center circle floor ring
+const floorRing=new THREE.Mesh(new THREE.TorusGeometry(4,0.05,6,64), M.neonG);
+floorRing.position.set(0,0.02,0); floorRing.rotation.x=Math.PI/2; scene.add(floorRing);
+const floorRing2=new THREE.Mesh(new THREE.TorusGeometry(2,0.04,6,64), M.neonG);
+floorRing2.position.set(0,0.02,0); floorRing2.rotation.x=Math.PI/2; scene.add(floorRing2);
+
+// ── OVERHEAD SIGN ──
+box(10,1.2,0.1, M.wallTrim, 0,7.2,0);
+// "LOBBY" text implied by neon bars
+[-3.5,-1.7,0,1.7,3.5].forEach(x=>{
+  const bar=new THREE.Mesh(new THREE.BoxGeometry(0.18,0.8,0.06), M.neonG);
+  bar.position.set(x,7.2,0.08); scene.add(bar);
+});
+
+// ═══════════════════════════════════════════════
+//  PLAYER (local — YOU)
+// ═══════════════════════════════════════════════
+const player=new THREE.Group(); player.position.set(0,0,6); scene.add(player);
+const body=new THREE.Mesh(new THREE.BoxGeometry(0.8,1.1,0.55), M.pBody);
+body.position.y=1.35; body.castShadow=true; player.add(body);
+const head=new THREE.Mesh(new THREE.BoxGeometry(0.65,0.65,0.65), M.pSkin);
+head.position.y=2.2; head.castShadow=true; player.add(head);
+const legL=new THREE.Mesh(new THREE.BoxGeometry(0.33,0.95,0.38), M.pLegs);
+legL.position.set(-0.22,0.48,0); legL.castShadow=true; player.add(legL);
+const legR=new THREE.Mesh(new THREE.BoxGeometry(0.33,0.95,0.38), M.pLegs);
+legR.position.set(0.22,0.48,0); legR.castShadow=true; player.add(legR);
+
+// ── NEON BODY GLOW ON PLAYER ──
+const bodyGlow=new THREE.Mesh(new THREE.BoxGeometry(0.82,1.12,0.57), M.neonB);
+bodyGlow.position.y=1.35; bodyGlow.material=new THREE.MeshBasicMaterial({color:0x4488ff,transparent:true,opacity:0.15});
+player.add(bodyGlow);
+
+// ═══════════════════════════════════════════════
+//  NPC PLAYERS (fake lobby bots)
+// ═══════════════════════════════════════════════
+const NPC_DATA = [
+  { name:'xX_Viper_Xx', color:M.pBody2, x:-8, z:-3, char:'Heavy'  },
+  { name:'ColdBlaze',   color:M.pBody3, x: 8, z:-3, char:'Sniper' },
+  { name:'Raven_99',    color:M.pBody4, x:-6, z: 4, char:'Scout'  },
+  { name:'GhostByte',   color:M.pBody2, x: 6, z: 4, char:'Heavy'  },
+  { name:'Nova_7',      color:M.pBody3, x: 0, z:-8, char:'Sniper' },
+];
+
+const npcGroups = NPC_DATA.map(d=>{
+  const g=new THREE.Group(); g.position.set(d.x,0,d.z); scene.add(g);
+  const b=new THREE.Mesh(new THREE.BoxGeometry(0.8,1.1,0.55), d.color);
+  b.position.y=1.35; b.castShadow=true; g.add(b);
+  const h=new THREE.Mesh(new THREE.BoxGeometry(0.65,0.65,0.65), M.pSkin);
+  h.position.y=2.2; h.castShadow=true; g.add(h);
+  const ll=new THREE.Mesh(new THREE.BoxGeometry(0.33,0.95,0.38), M.pLegs);
+  ll.position.set(-0.22,0.48,0); g.add(ll);
+  const rl=new THREE.Mesh(new THREE.BoxGeometry(0.33,0.95,0.38), M.pLegs);
+  rl.position.set(0.22,0.48,0); g.add(rl);
+  g._ll=ll; g._rl=rl; g._t=Math.random()*10; g._idle=true;
+  g._wanderTimer=Math.random()*4; g._wx=d.x; g._wz=d.z;
+  g._tx=d.x; g._tz=d.z;
+  g._name=d.name; g._char=d.char;
+  return g;
+});
+
+// ═══════════════════════════════════════════════
+//  CAMERA (third-person)
+// ═══════════════════════════════════════════════
+let yaw=Math.PI, pitch=0.3;
+const CAM_DIST=9, CAM_H=4.5;
+function updateCam(){
+  const{x,y,z}=player.position;
+  camera.position.set(
+    x-Math.sin(yaw)*CAM_DIST,
+    y+CAM_H+pitch*5,
+    z-Math.cos(yaw)*CAM_DIST
+  );
+  camera.lookAt(x,y+2.2,z);
+}
+
+// ═══════════════════════════════════════════════
+//  INPUT
+// ═══════════════════════════════════════════════
+const K={};
+window.addEventListener('keydown',e=>{
+  if(document.activeElement===chatInput) return;
+  K[e.code]=true;
+  if(!['F5','F12'].includes(e.code)) e.preventDefault();
+});
+window.addEventListener('keyup',e=>{ K[e.code]=false; });
+
+renderer.domElement.addEventListener('click',()=>{
+  if(document.activeElement!==chatInput)
+    renderer.domElement.requestPointerLock();
+});
+let locked=false;
+document.addEventListener('pointerlockchange',()=>{
+  locked=document.pointerLockElement===renderer.domElement;
+});
+document.addEventListener('mousemove',e=>{
+  if(!locked) return;
+  yaw  -=e.movementX*0.0022;
+  pitch =Math.max(-0.5,Math.min(0.9,pitch-e.movementY*0.0022));
+});
+
+// jump
+let velY=0; const GRAVITY=18; const JUMP_V=7;
+let lastSpace=0;
+window.addEventListener('keydown',e=>{
+  if(document.activeElement===chatInput) return;
+  if(e.code==='Space'){
+    const now=performance.now();
+    if(now-lastSpace>100 && player.position.y<=0.05) velY=JUMP_V;
+    lastSpace=now;
+  }
+  if(e.code==='Enter') sendChat();
+});
+
+// ═══════════════════════════════════════════════
+//  COLLISION (simple room bounds)
+// ═══════════════════════════════════════════════
+const PR=0.6;
+function blocked(nx,nz){
+  return nx<-24||nx>24||nz<-24||nz>24;
+}
+
+// ═══════════════════════════════════════════════
+//  GAME LOOP
+// ═══════════════════════════════════════════════
+const clock=new THREE.Clock();
+let legT=0;
+let glowT=0;
+
+function animate(){
+  requestAnimationFrame(animate);
+  const dt=Math.min(clock.getDelta(),0.05);
+  glowT+=dt;
+
+  // ── player movement ──
+  const spd=(K.ShiftLeft||K.ShiftRight)?12:5;
+  const fwd=(K.KeyW||K.ArrowUp?1:0)-(K.KeyS||K.ArrowDown?1:0);
+  const str=(K.KeyD||K.ArrowRight?1:0)-(K.KeyA||K.ArrowLeft?1:0);
+  if(fwd||str){
+    const dx=Math.sin(yaw)*fwd+Math.cos(yaw)*str;
+    const dz=Math.cos(yaw)*fwd-Math.sin(yaw)*str;
+    const l=Math.hypot(dx,dz)||1;
+    const mx=dx/l*spd*dt, mz=dz/l*spd*dt;
+    if(!blocked(player.position.x+mx, player.position.z)) player.position.x+=mx;
+    if(!blocked(player.position.x, player.position.z+mz)) player.position.z+=mz;
+    player.rotation.y=Math.atan2(dx/l,dz/l);
+    legT+=dt*spd*3.5;
+    legL.rotation.x= Math.sin(legT)*0.55;
+    legR.rotation.x=-Math.sin(legT)*0.55;
+  } else {
+    legL.rotation.x=legR.rotation.x=0;
+  }
+
+  // gravity / jump
+  velY-=GRAVITY*dt;
+  player.position.y+=velY*dt;
+  if(player.position.y<=0){ player.position.y=0; velY=0; }
+
+  // ── NPC idle wander ──
+  npcGroups.forEach(g=>{
+    g._wanderTimer-=dt;
+    if(g._wanderTimer<=0){
+      g._tx=g._wx+(Math.random()-0.5)*6;
+      g._tz=g._wz+(Math.random()-0.5)*6;
+      g._tx=Math.max(-20,Math.min(20,g._tx));
+      g._tz=Math.max(-20,Math.min(20,g._tz));
+      g._wanderTimer=3+Math.random()*4;
+    }
+    const dx=g._tx-g.position.x, dz=g._tz-g.position.z;
+    const dist=Math.hypot(dx,dz);
+    if(dist>0.15){
+      const spd2=1.2;
+      g.position.x+=dx/dist*spd2*dt;
+      g.position.z+=dz/dist*spd2*dt;
+      g.rotation.y=Math.atan2(dx/dist,dz/dist);
+      g._t+=dt*spd2*3.5;
+      g._ll.rotation.x= Math.sin(g._t)*0.45;
+      g._rl.rotation.x=-Math.sin(g._t)*0.45;
+    } else {
+      // idle bob
+      g._t+=dt*1.2;
+      g._ll.rotation.x=g._rl.rotation.x=0;
+      g.position.y=Math.sin(g._t*0.7)*0.04;
+    }
+  });
+
+  // ── pulse neon glow ──
+  const pulse=0.7+Math.sin(glowT*2.5)*0.3;
+  bodyGlow.material.opacity=0.08+pulse*0.12;
+
+  updateCam();
+  renderer.render(scene,camera);
+}
+animate();
+
+})(); // end IIFE
+
+// ═══════════════════════════════════════════════
+//  UI LOGIC
+// ═══════════════════════════════════════════════
+const chatInput = document.getElementById('chat-input');
+const chatMessages = document.getElementById('chat-messages');
+const unreadBadge = document.getElementById('unread-badge');
+let chatOpen = false;
+let unread = 0;
+
+const COLORS = ['green','blue','yellow','red'];
+const BOT_NAMES = ['xX_Viper_Xx','ColdBlaze','Raven_99','GhostByte','Nova_7'];
+const BOT_CHARS = ['Heavy','Sniper','Scout','Heavy','Sniper'];
+const BOT_COLORS = ['other1','other2','other3','other1','other2'];
+const BOT_LINES = [
+  'ready when you are',
+  'lets run it',
+  'who wants sniper?',
+  'gg no re',
+  'anyone forming a team?',
+  'been waiting 10 mins lol',
+  'lets go already',
+  'first time here?',
+  'the compound map is fire',
+  'ill take scout',
+  'need one more for team',
+];
+
+// populate player list
+let playerCount = 1;
+function addPlayerRow(name, charName, dotColor, colorClass, isBadge){
+  const row = document.createElement('div');
+  row.className = 'player-row';
+  row.innerHTML = `<div class="p-dot ${dotColor}"></div><div class="p-name">${name}</div><div class="p-char">${charName}</div>${isBadge?`<div class="p-badge leader">Host</div>`:''}`;
+  document.getElementById('player-list').appendChild(row);
+  playerCount++;
+  document.getElementById('online-count').textContent = playerCount;
+}
+
+// spawn bots with delay
+BOT_NAMES.forEach((name,i)=>{
+  setTimeout(()=>{
+    addPlayerRow(name, BOT_CHARS[i], COLORS[i%COLORS.length], BOT_COLORS[i], i===0);
+    showToast(name+' joined');
+  }, 1200 + i*900);
+});
+
+// random bot chat
+function scheduleBotChat(){
+  const delay = 4000 + Math.random()*8000;
+  setTimeout(()=>{
+    if(chatOpen){
+      const i = Math.floor(Math.random()*BOT_NAMES.length);
+      appendChat(BOT_NAMES[i], BOT_LINES[Math.floor(Math.random()*BOT_LINES.length)], BOT_COLORS[i]);
+    } else {
+      unread++;
+      unreadBadge.style.display='inline-block';
+      unreadBadge.textContent=unread;
+    }
+    scheduleBotChat();
+  }, delay);
+}
+scheduleBotChat();
+
+function appendChat(name, text, colorClass){
+  const msg = document.createElement('div');
+  msg.className = 'chat-msg';
+  msg.innerHTML = `<span class="cn ${colorClass||''}">${name}</span>: ${text}`;
+  chatMessages.appendChild(msg);
+  chatMessages.scrollTop = chatMessages.scrollHeight;
+}
+
+function sendChat(){
+  const val = chatInput.value.trim();
+  if(!val) return;
+  appendChat('You', val, '');
+  chatInput.value='';
+  // open chat if not open
+  if(!chatOpen) toggleChat();
+}
+
+function toggleChat(){
+  chatOpen=!chatOpen;
+  document.getElementById('chat-section').style.display=chatOpen?'flex':'none';
+  document.getElementById('chat-toggle').textContent='Chat ';
+  if(chatOpen){
+    unread=0;
+    unreadBadge.style.display='none';
+    chatInput.focus();
+  }
+}
+
+// character select
+let selectedChar = 'Scout';
+function selectChar(el){
+  document.querySelectorAll('.char-card').forEach(c=>c.classList.remove('selected'));
+  el.classList.add('selected');
+  selectedChar = el.querySelector('.char-name').textContent;
+  // update your row
+  const yourRow = document.querySelector('.player-row.you .p-char');
+  if(yourRow) yourRow.textContent = selectedChar;
+  showToast('Class: '+selectedChar);
+}
+
+// team slots
+let teamMembers = ['You'];
+function inviteRandom(){
+  const available = BOT_NAMES.filter(n=>!teamMembers.includes(n));
+  if(available.length===0){ showToast('No more players to invite'); return; }
+  if(teamMembers.length>=4){ showToast('Team full (4/4)'); return; }
+  const pick = available[Math.floor(Math.random()*available.length)];
+  teamMembers.push(pick);
+  const idx = teamMembers.length-1;
+  const slot = document.getElementById('slot'+idx);
+  if(slot){ slot.textContent=pick; slot.classList.add('filled'); }
+  document.querySelector('#team-section h2').innerHTML = `Team <span style="color:#555;font-weight:400">(${teamMembers.length}/4)</span>`;
+  showToast(pick+' joined your team');
+}
+
+// start game
+function startGame(){
+  showToast('Launching Compound...');
+  setTimeout(()=>{ window.location.href='map.html'; }, 1800);
+}
+
+// toast
+let toastTimer;
+function showToast(msg){
+  const t=document.getElementById('toast');
+  t.textContent=msg;
+  t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer=setTimeout(()=>t.classList.remove('show'),2200);
+}
+</script>
+</body>
+</html>
