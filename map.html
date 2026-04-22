@@ -27,12 +27,65 @@ canvas { display:block; }
 }
 #cross::before { width:2px; height:100%; left:50%; transform:translateX(-50%); }
 #cross::after  { height:2px; width:100%; top:50%; transform:translateY(-50%); }
+
+/* ── CHALLENGE TIMER HUD ── */
+#challenge-timer {
+  position:fixed; top:16px; right:20px;
+  background:rgba(0,0,0,0.72); border:1px solid rgba(255,255,255,0.12);
+  border-radius:10px; padding:8px 18px; z-index:50;
+  font:700 13px monospace; color:#fff; text-align:center;
+  pointer-events:none; user-select:none;
+}
+#challenge-timer .ct-label {
+  font:700 9px monospace; letter-spacing:2px; color:#888;
+  text-transform:uppercase; margin-bottom:3px;
+}
+#challenge-timer .ct-num {
+  font:900 28px monospace; color:#4dffb4;
+  text-shadow:0 0 12px #4dffb4; line-height:1;
+  transition:color 0.3s;
+}
+#challenge-timer .ct-num.urgent { color:#ff4455; text-shadow:0 0 12px #ff4455; }
+#challenge-timer .ct-bar-wrap {
+  margin-top:5px; height:4px; background:rgba(255,255,255,0.1);
+  border-radius:2px; overflow:hidden;
+}
+#challenge-timer .ct-bar {
+  height:100%; background:#4dffb4; border-radius:2px;
+  transition:width 0.5s linear, background 0.3s;
+}
+
+/* ── CHALLENGE FLASH OVERLAY ── */
+#challenge-flash {
+  display:none; position:fixed; inset:0;
+  background:#000; z-index:100; pointer-events:none;
+  align-items:center; justify-content:center; flex-direction:column; gap:14px;
+}
+#challenge-flash.show { display:flex; }
+#challenge-flash .cf-text {
+  font:900 42px monospace; color:#fff; letter-spacing:4px;
+  text-transform:uppercase; text-shadow:0 0 40px #fff;
+}
+#challenge-flash .cf-sub {
+  font:700 14px monospace; color:#888; letter-spacing:2px;
+}
 </style>
 </head>
 <body>
 <div id="err"></div>
 <div id="cross"></div>
 <div id="ui">WASD — Move &nbsp;|&nbsp; Click — Lock Mouse &nbsp;|&nbsp; Mouse — Look &nbsp;|&nbsp; Shift — Sprint &nbsp;|&nbsp; Space — Jump &nbsp;|&nbsp; Double-Space — Fly &nbsp;|&nbsp; Ctrl — Descend</div>
+
+<div id="challenge-timer">
+  <div class="ct-label">Challenge In</div>
+  <div class="ct-num" id="ct-num">1:30</div>
+  <div class="ct-bar-wrap"><div class="ct-bar" id="ct-bar" style="width:100%"></div></div>
+</div>
+
+<div id="challenge-flash">
+  <div class="cf-text" id="cf-text">CHALLENGE</div>
+  <div class="cf-sub">Entering challenge room...</div>
+</div>
 
 <script>
 window.onerror = (msg,src,line,col,err) => {
@@ -157,8 +210,9 @@ const MAT = {
 //  CORE HELPERS
 // ═══════════════════════════════════════════════
 const colliders = [];
+let _addColInteriorMode = false;
 function addCol(x, z, w, d) {
-  colliders.push({ minX: x - w/2, maxX: x + w/2, minZ: z - d/2, maxZ: z + d/2 });
+  colliders.push({ minX: x - w/2, maxX: x + w/2, minZ: z - d/2, maxZ: z + d/2, interior: _addColInteriorMode });
 }
 
 function mkBox(w, h, d, mat, x, y, z, ry) {
@@ -228,7 +282,11 @@ function mkWindow(bx, bz, bw, bd, bh, face, pos, sw, sh, wy) {
   const cl = new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(pts), MAT.bpLine.clone());
   cl.position.set(wx, wy, wz); cl.rotation.y = wry; scene.add(cl);
 }
-function mkDoor(bx, bz, bw, bd, bh, face, pos, dw, dh) {
+// door entry zones: { x, z, face, bx, bz, bw, bd } — filled by mkDoor when opts.interior is set
+const doorEntryZones = [];
+let _interiorIdCounter = 0;
+
+function mkDoor(bx, bz, bw, bd, bh, face, pos, dw, dh, interiorOpts) {
   dw = dw || 2.2; dh = dh || bh * 0.62;
   let dx, dz, dry;
   if      (face==='n') { dx=bx+pos; dz=bz-bd/2-0.09; dry=0; }
@@ -238,6 +296,10 @@ function mkDoor(bx, bz, bw, bd, bh, face, pos, dw, dh) {
   const dp = new THREE.Mesh(new THREE.PlaneGeometry(dw, dh), MAT.bpGlass.clone());
   dp.position.set(dx, dh/2, dz); dp.rotation.y = dry; scene.add(dp);
   edges(dw, dh, 0.06, dx, dh/2, dz, dry);
+
+  // register entry zone — every door is enterable
+  const id = _interiorIdCounter++;
+  doorEntryZones.push({ id, x: dx, z: dz, face, bx, bz, bw, bd });
 }
 function posts(x, z, w, d, h) {
   const hw=w/2, hd=d/2;
@@ -1086,6 +1148,64 @@ const legR=new THREE.Mesh(new THREE.BoxGeometry(0.33,0.95,0.38),MAT.pLegs);
 legR.position.set( 0.22,0.48,0); legR.castShadow=true; player.add(legR);
 
 // ═══════════════════════════════════════════════
+//  TEAM BOTS (from lobby)
+// ═══════════════════════════════════════════════
+const BOT_COLORS_MAP = [0xaa3322, 0x226622, 0x885522, 0x2255aa, 0x886622];
+
+// Bots come from lobby (first load) or are preserved in mapState (returning from challenge)
+const teamBotData = (function(){
+  // Returning from challenge — botData is embedded in mapState
+  try {
+    const saved = localStorage.getItem('mapState');
+    if(saved) {
+      const s = JSON.parse(saved);
+      if(s.botData && s.botData.length) return s.botData;
+    }
+  } catch(e) {}
+  // First load from lobby
+  const raw = localStorage.getItem('teamBots');
+  localStorage.removeItem('teamBots');
+  return raw ? JSON.parse(raw) : [];
+})();
+
+function makeBotLabel(name){
+  const canvas=document.createElement('canvas');
+  canvas.width=256; canvas.height=48;
+  const ctx=canvas.getContext('2d');
+  ctx.font='bold 22px monospace';
+  ctx.textAlign='center'; ctx.textBaseline='middle';
+  ctx.fillStyle='rgba(0,0,0,0.55)';
+  const tw=ctx.measureText(name).width;
+  ctx.fillRect(128-tw/2-8,8,tw+16,32);
+  ctx.fillStyle='#4dffb4';
+  ctx.fillText(name,128,24);
+  const tex=new THREE.CanvasTexture(canvas);
+  const mat=new THREE.SpriteMaterial({map:tex,depthTest:false,transparent:true});
+  const sprite=new THREE.Sprite(mat);
+  sprite.scale.set(2.4,0.45,1);
+  sprite.position.y=3.1;
+  return sprite;
+}
+
+const teamBots = teamBotData.map((d,i)=>{
+  const bodyMat=new THREE.MeshLambertMaterial({color:BOT_COLORS_MAP[i%BOT_COLORS_MAP.length]});
+  const g=new THREE.Group();
+  g.position.set(2+i*1.8, 0, 8);
+  scene.add(g);
+  const b=new THREE.Mesh(new THREE.BoxGeometry(0.8,1.1,0.55),bodyMat);
+  b.position.y=1.35; b.castShadow=true; g.add(b);
+  const h=new THREE.Mesh(new THREE.BoxGeometry(0.65,0.65,0.65),MAT.pSkin);
+  h.position.y=2.2; h.castShadow=true; g.add(h);
+  const ll=new THREE.Mesh(new THREE.BoxGeometry(0.33,0.95,0.38),MAT.pLegs);
+  ll.position.set(-0.22,0.48,0); g.add(ll);
+  const rl=new THREE.Mesh(new THREE.BoxGeometry(0.33,0.95,0.38),MAT.pLegs);
+  rl.position.set(0.22,0.48,0); g.add(rl);
+  g.add(makeBotLabel(d.name));
+  g._ll=ll; g._rl=rl; g._t=Math.random()*10; g._name=d.name;
+  return g;
+});
+
+// ═══════════════════════════════════════════════
 //  CAMERA
 // ═══════════════════════════════════════════════
 let yaw=0, pitch=0.3;
@@ -1121,9 +1241,15 @@ document.addEventListener('mousemove',e=>{
 // ═══════════════════════════════════════════════
 const PR=0.6;
 function blocked(nx,nz){
+  // Interior: only restrict to interior bounds, ignore exterior walls
+  if(insideInterior) {
+    for(const c of colliders)
+      if(c.interior && nx+PR>c.minX&&nx-PR<c.maxX&&nz+PR>c.minZ&&nz-PR<c.maxZ) return true;
+    return false;
+  }
   if(nx<-125||nx>125||nz<-125||nz>125) return true;
   for(const c of colliders)
-    if(nx+PR>c.minX&&nx-PR<c.maxX&&nz+PR>c.minZ&&nz-PR<c.maxZ) return true;
+    if(!c.interior && nx+PR>c.minX&&nx-PR<c.maxX&&nz+PR>c.minZ&&nz-PR<c.maxZ) return true;
   return false;
 }
 
@@ -1156,6 +1282,23 @@ window.addEventListener('keydown', e => {
 // ═══════════════════════════════════════════════
 const clock=new THREE.Clock();
 let legT=0;
+
+const ITEM_DEFS = {
+  houseCard: { label:'House Card', color:0x44aaff, emissive:0x1144aa, desc:'Spawn a temporary shelter' },
+  extraLife:  { label:'Extra Life',  color:0xff4455, emissive:0xaa0011, desc:'+1 life' },
+  speedBoots: { label:'Speed Boots', color:0xffdd00, emissive:0xaa8800, desc:'Move faster for 20s' },
+  shield:     { label:'Shield',      color:0x44ff88, emissive:0x00aa44, desc:'Block next monster/aerial hit' },
+};
+
+const ITEM_SPAWN_COORDS = [
+  [ 30,-40],[-30,-40],[ 55, 10],[-55, 10],
+  [  0, 45],[ 45, 55],[-45, 55],[ 80,-50],
+  [-80,-50],[ 80, 50],[-80, 50],[  0,-90],
+  [  0, 90],[ 90,  0],[-90,  0],[ 40, 90],
+];
+
+const inventory = { houseCard:0, extraLife:0, speedBoots:0, shield:0 };
+const activeItems = []; // { mesh, halo, type, x, z, floatT }
 
 function animate(){
   requestAnimationFrame(animate);
@@ -1198,15 +1341,732 @@ function animate(){
     if(player.position.y <= 0){ player.position.y = 0; velY = 0; }
   }
 
-  // world height cap
-  player.position.x = Math.max(-125, Math.min(125, player.position.x));
-  player.position.z = Math.max(-125, Math.min(125, player.position.z));
+  // world bounds cap (skip when inside an interior — interiors are at x=500+)
+  if (!insideInterior) {
+    player.position.x = Math.max(-125, Math.min(125, player.position.x));
+    player.position.z = Math.max(-125, Math.min(125, player.position.z));
+  }
   player.position.y = Math.max(0, Math.min(120, player.position.y));
+
+  // ── team bots follow player ──
+  teamBots.forEach((g,i)=>{
+    const offset = { x: Math.cos(i*1.3+1)*2.5, z: Math.sin(i*1.3+1)*2.5 };
+    const tx = player.position.x + offset.x;
+    const tz = player.position.z + offset.z;
+    const dx = tx - g.position.x;
+    const dz = tz - g.position.z;
+    const dist = Math.hypot(dx,dz);
+    if(dist > 0.5){
+      const s = Math.min(dist*3, 6) * dt;
+      g.position.x += (dx/dist)*s;
+      g.position.z += (dz/dist)*s;
+      g.rotation.y = Math.atan2(dx,dz);
+      g._t += dt*5;
+      g._ll.rotation.x =  Math.sin(g._t)*0.55;
+      g._rl.rotation.x = -Math.sin(g._t)*0.55;
+    } else {
+      g._ll.rotation.x = g._rl.rotation.x = 0;
+    }
+    g.position.y = player.position.y;
+  });
+
+  // ── item pickup check ──
+  tickItems(dt);
 
   updateCam();
   renderer.render(scene,camera);
+  if (typeof tickOutsideView === 'function') tickOutsideView();
 }
 animate();
+
+// ═══════════════════════════════════════════════
+//  ITEMS
+// ═══════════════════════════════════════════════
+
+function spawnItem(type, x, z) {
+  const def = ITEM_DEFS[type];
+  const mat = new THREE.MeshStandardMaterial({
+    color: def.color, emissive: def.emissive,
+    emissiveIntensity: 0.8, roughness: 0.4, metalness: 0.5
+  });
+  const mesh = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), mat);
+  mesh.position.set(x, 2.5, z);
+  mesh.castShadow = true;
+  scene.add(mesh);
+
+  // glowing ring underneath
+  const haloMat = new THREE.MeshBasicMaterial({ color: def.color, transparent: true, opacity: 0.35, side: THREE.DoubleSide });
+  const halo = new THREE.Mesh(new THREE.CircleGeometry(1.4, 16), haloMat);
+  halo.rotation.x = -Math.PI / 2;
+  halo.position.set(x, 0.55, z);
+  scene.add(halo);
+
+  activeItems.push({ mesh, halo, type, x, z, floatT: Math.random() * Math.PI * 2 });
+}
+
+function tickItems(dt) {
+  for (let i = activeItems.length - 1; i >= 0; i--) {
+    const item = activeItems[i];
+    item.floatT += dt * 1.8;
+    item.mesh.position.y = 2.2 + Math.sin(item.floatT) * 0.35;
+    item.mesh.rotation.y += dt * 1.2;
+
+    // pulse halo opacity
+    item.halo.material.opacity = 0.2 + Math.sin(item.floatT * 1.3) * 0.15;
+
+    // pickup check
+    const dx = player.position.x - item.x;
+    const dz = player.position.z - item.z;
+    if (Math.hypot(dx, dz) < 1.8) {
+      inventory[item.type]++;
+      scene.remove(item.mesh);
+      scene.remove(item.halo);
+      activeItems.splice(i, 1);
+      showPickupToast(ITEM_DEFS[item.type].label);
+      updateItemHUD();
+
+      // respawn as a random item type at a random spawn coord after 30s
+      setTimeout(() => {
+        const coord = ITEM_SPAWN_COORDS[Math.floor(Math.random() * ITEM_SPAWN_COORDS.length)];
+        const type  = itemTypes[Math.floor(Math.random() * itemTypes.length)];
+        spawnItem(type, coord[0], coord[1]);
+      }, 30000);
+    }
+  }
+}
+
+// ── HUD ──
+const itemHUD = document.createElement('div');
+itemHUD.style.cssText = `
+  position:fixed; top:16px; left:50%; transform:translateX(-50%);
+  display:flex; gap:10px; z-index:20; pointer-events:none; user-select:none;
+`;
+document.body.appendChild(itemHUD);
+
+const HUD_ICONS = { houseCard:'🏠', extraLife:'❤️', speedBoots:'👟', shield:'🛡️' };
+
+function updateItemHUD() {
+  itemHUD.innerHTML = Object.entries(inventory).map(([type, count]) => `
+    <div style="
+      background:rgba(0,0,0,0.65); border:1px solid rgba(255,255,255,0.15);
+      border-radius:8px; padding:6px 12px; text-align:center;
+      font:700 11px monospace; color:${count > 0 ? '#fff' : '#555'};
+    ">
+      <div style="font-size:18px; line-height:1.2">${HUD_ICONS[type]}</div>
+      <div>${ITEM_DEFS[type].label}</div>
+      <div style="color:${count > 0 ? '#4dffb4' : '#444'}">x${count}</div>
+    </div>
+  `).join('');
+}
+updateItemHUD();
+
+// ── PICKUP TOAST ──
+const toast = document.createElement('div');
+toast.style.cssText = `
+  position:fixed; bottom:80px; left:50%; transform:translateX(-50%);
+  background:rgba(0,0,0,0.8); border:1px solid rgba(255,255,255,0.2);
+  border-radius:8px; padding:10px 24px; font:700 13px monospace; color:#4dffb4;
+  z-index:30; pointer-events:none; opacity:0; transition:opacity 0.3s;
+`;
+document.body.appendChild(toast);
+let toastTimer = null;
+
+function showPickupToast(label) {
+  toast.textContent = '+ ' + label + ' picked up!';
+  toast.style.opacity = '1';
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { toast.style.opacity = '0'; }, 2200);
+}
+
+// ── SPAWN ALL ITEMS ──
+const itemTypes = Object.keys(ITEM_DEFS);
+ITEM_SPAWN_COORDS.forEach(([x, z], i) => {
+  spawnItem(itemTypes[i % itemTypes.length], x, z);
+});
+
+// ═══════════════════════════════════════════════
+//  CHALLENGE ROOM TIMER
+// ═══════════════════════════════════════════════
+const CHALLENGE_INTERVAL = 45; // seconds
+let challengeTimer = CHALLENGE_INTERVAL;
+let challengePending = false;
+
+// ── debuff banner shown on return from challenge ──
+function showDebuffBanner(debuffs) {
+  const el = document.createElement('div');
+  el.style.cssText = `
+    position:fixed; top:20px; left:50%; transform:translateX(-50%);
+    background:rgba(0,0,0,0.88); border:1px solid rgba(255,68,85,0.5);
+    border-radius:10px; padding:14px 28px; z-index:60; text-align:center;
+    font:700 12px monospace; color:#ff4455; max-width:500px; line-height:1.8;
+  `;
+  el.innerHTML = '<div style="color:#fff;margin-bottom:6px;letter-spacing:2px">DEBUFFS APPLIED</div>' +
+    debuffs.map(d => `<div>${d}</div>`).join('');
+  document.body.appendChild(el);
+  setTimeout(() => el.remove(), 6000);
+}
+
+// Check if we're returning from challenge — restore state if so
+(function restoreFromChallenge() {
+  const saved = localStorage.getItem('mapState');
+  if (!saved) return;
+  localStorage.removeItem('mapState');
+  try {
+    const s = JSON.parse(saved);
+    // restore player position
+    player.position.set(s.px, s.py, s.pz);
+    yaw   = s.yaw   || 0;
+    pitch = s.pitch || 0.3;
+    // restore inventory
+    Object.keys(s.inventory).forEach(k => { inventory[k] = s.inventory[k]; });
+    updateItemHUD();
+    // restore bot positions
+    teamBots.forEach((g, i) => {
+      if (s.bots && s.bots[i]) {
+        g.position.set(s.bots[i].x, s.bots[i].y, s.bots[i].z);
+      }
+    });
+    // restore challenge timer (so it picks up where it left off — reset to full)
+    challengeTimer = CHALLENGE_INTERVAL;
+    // apply any debuffs from challenge results
+    const debuffs = s.debuffs || [];
+    if (debuffs.length) {
+      showDebuffBanner(debuffs);
+    }
+  } catch(e) { console.warn('mapState restore failed', e); }
+})();
+
+function saveMapState() {
+  const bots = teamBots.map(g => ({ x: g.position.x, y: g.position.y, z: g.position.z }));
+  // Build player roster: player name + all bot names
+  const roster = [
+    { name: 'You', isPlayer: true },
+    ...teamBotData.map(d => ({ name: d.name, isPlayer: false })),
+  ];
+  const state = {
+    px: player.position.x,
+    py: player.position.y,
+    pz: player.position.z,
+    yaw, pitch,
+    inventory: { ...inventory },
+    bots,
+    botData: teamBotData, // preserve raw bot definitions so they rebuild on return
+    roster,
+    groundItems: activeItems.map(it => ({ type: it.type, x: it.x, z: it.z })),
+  };
+  localStorage.setItem('mapState', JSON.stringify(state));
+}
+
+function launchChallengeRoom() {
+  if (challengePending) return;
+  challengePending = true;
+  saveMapState();
+  const flash = document.getElementById('challenge-flash');
+  flash.classList.add('show');
+  setTimeout(() => { window.location.href = 'challenge.html'; }, 1800);
+}
+
+// ── update timer each frame (called from animate) ──
+function tickChallengeTimer(dt) {
+  if (challengePending) return;
+  challengeTimer -= dt;
+
+  const secs    = Math.max(0, challengeTimer);
+  const mins    = Math.floor(secs / 60);
+  const rem     = Math.ceil(secs % 60);
+  const display = mins + ':' + String(rem).padStart(2, '0');
+  const frac    = secs / CHALLENGE_INTERVAL;
+  const urgent  = secs <= 15;
+
+  const numEl = document.getElementById('ct-num');
+  const barEl = document.getElementById('ct-bar');
+  numEl.textContent = display;
+  numEl.className   = 'ct-num' + (urgent ? ' urgent' : '');
+  barEl.style.width = (frac * 100) + '%';
+  barEl.style.background = urgent ? '#ff4455' : secs <= 30 ? '#ffdd44' : '#4dffb4';
+
+  if (secs <= 0) launchChallengeRoom();
+}
+
+
+// Tick challenge timer at 10fps — fine resolution for a 90s countdown
+let _lastChallengeTickTime = performance.now();
+setInterval(() => {
+  const now = performance.now();
+  const dt  = Math.min((now - _lastChallengeTickTime) / 1000, 0.2);
+  _lastChallengeTickTime = now;
+  tickChallengeTimer(dt);
+}, 100);
+
+// ═══════════════════════════════════════════════
+//  HOUSE INTERIOR SYSTEM
+// ═══════════════════════════════════════════════
+
+// Interior blueprints live at x=500, z=0 offset per house
+// Each house gets a unique slot: slot N → centerX = 500 + N*60
+const INTERIOR_BASE_X = 500;
+const INTERIOR_SLOT_W = 60;
+
+// Interior materials (blueprint blue-line style)
+const matIntFloor   = new THREE.MeshLambertMaterial({ color: 0x0a0f1a });
+const matIntWall    = new THREE.MeshLambertMaterial({ color: 0x0d1a35 });
+const matIntLine    = new THREE.LineBasicMaterial({ color: 0x2266ee, linewidth: 2 });
+const matIntGlass   = new THREE.MeshBasicMaterial({ color: 0x224488, transparent: true, opacity: 0.28, side: THREE.DoubleSide });
+const matIntFurn    = new THREE.MeshLambertMaterial({ color: 0x112244 });
+const matIntFurnHL  = new THREE.MeshLambertMaterial({ color: 0x1a3366 });
+const matIntCrate   = new THREE.MeshLambertMaterial({ color: 0x0e1e3a });
+const matIntExit    = new THREE.MeshBasicMaterial({ color: 0x4dffb4, transparent: true, opacity: 0.5, side: THREE.DoubleSide });
+const matIntExitE   = new THREE.LineBasicMaterial({ color: 0x4dffb4 });
+
+// exit zone data: { id, x, z, returnX, returnZ, returnFace }
+const exitZones = [];
+
+// cache of built interiors so we don't rebuild on re-entry
+const builtInteriors = {};
+
+// Helpers scoped to interior builds
+function iEdge(w, h, d, x, y, z, ry) {
+  const l = new THREE.LineSegments(
+    new THREE.EdgesGeometry(new THREE.BoxGeometry(w, h, d)), matIntLine.clone()
+  );
+  l.position.set(x, y, z); if (ry) l.rotation.y = ry;
+  scene.add(l);
+}
+function iBox(w, h, d, mat, x, y, z, ry) {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+  m.position.set(x, y, z); if (ry) m.rotation.y = ry;
+  m.castShadow = true; m.receiveShadow = true;
+  scene.add(m);
+}
+function iLine(pts, mat) {
+  const g = new THREE.BufferGeometry().setFromPoints(pts.map(p => new THREE.Vector3(...p)));
+  scene.add(new THREE.LineSegments(g, mat || matIntLine.clone()));
+}
+
+// Build a generic 2-room interior blueprint at (cx, 0, cz)
+// roomW x roomD = outer shell; divided into main room + back room + hallway
+function buildInterior(id, cx, cz) {
+  _addColInteriorMode = true;
+  const W = 16, D = 14, H = 4.2, WT = 0.35;
+
+  // Floor
+  iBox(W, 0.18, D, matIntFloor, cx, 0.09, cz);
+  iEdge(W, 0.18, D, cx, 0.09, cz);
+
+  // Ceiling (very thin, blueprint lines only)
+  iEdge(W, 0.08, D, cx, H, cz);
+
+  // Outer walls (hollow — 4 segments with door gaps built in)
+  // North wall (full)
+  iBox(W, H, WT, matIntWall, cx, H/2, cz - D/2 + WT/2);
+  iEdge(W, H, WT, cx, H/2, cz - D/2 + WT/2);
+  // South wall with door gap (exit)
+  const doorW = 2.4, doorH = H * 0.72;
+  iBox((W - doorW)/2, H, WT, matIntWall, cx - (W/2 - (W-doorW)/4), H/2, cz + D/2 - WT/2);
+  iEdge((W - doorW)/2, H, WT, cx - (W/2 - (W-doorW)/4), H/2, cz + D/2 - WT/2);
+  iBox((W - doorW)/2, H, WT, matIntWall, cx + (W/2 - (W-doorW)/4), H/2, cz + D/2 - WT/2);
+  iEdge((W - doorW)/2, H, WT, cx + (W/2 - (W-doorW)/4), H/2, cz + D/2 - WT/2);
+  // Door lintel
+  iBox(doorW, H - doorH, WT, matIntWall, cx, doorH + (H-doorH)/2, cz + D/2 - WT/2);
+  iEdge(doorW, H - doorH, WT, cx, doorH + (H-doorH)/2, cz + D/2 - WT/2);
+  // Door pane
+  const dp2 = new THREE.Mesh(new THREE.PlaneGeometry(doorW, doorH), matIntGlass.clone());
+  dp2.position.set(cx, doorH/2, cz + D/2 - WT/2); scene.add(dp2);
+  // Exit glow marker on floor
+  const exitMark = new THREE.Mesh(new THREE.PlaneGeometry(doorW + 0.5, 1.5), matIntExit.clone());
+  exitMark.rotation.x = -Math.PI/2;
+  exitMark.position.set(cx, 0.2, cz + D/2 - 0.6);
+  scene.add(exitMark);
+  iEdge(doorW + 0.5, 0.05, 1.5, cx, 0.2, cz + D/2 - 0.6);
+
+  // West wall
+  iBox(WT, H, D, matIntWall, cx - W/2 + WT/2, H/2, cz);
+  iEdge(WT, H, D, cx - W/2 + WT/2, H/2, cz);
+  // East wall
+  iBox(WT, H, D, matIntWall, cx + W/2 - WT/2, H/2, cz);
+  iEdge(WT, H, D, cx + W/2 - WT/2, H/2, cz);
+
+  // Interior dividing wall (creates back room vs main room)
+  // Divider at ~40% from north, with door gap on west side
+  const divZ = cz - D/2 + D * 0.42;
+  const divDoorW = 2.0, divDoorH = H * 0.70;
+  const divLeft = (W - WT)/2 - divDoorW - 1.5; // left segment width
+  const divRight = (W - WT)/2 - divDoorW - 1.5;
+  iBox(divLeft, H, WT, matIntWall, cx - W/2 + WT + divLeft/2, H/2, divZ);
+  iEdge(divLeft, H, WT, cx - W/2 + WT + divLeft/2, H/2, divZ);
+  iBox(divRight, H, WT, matIntWall, cx + W/2 - WT - divRight/2, H/2, divZ);
+  iEdge(divRight, H, WT, cx + W/2 - WT - divRight/2, H/2, divZ);
+  // Divider lintel
+  iBox(divDoorW, H - divDoorH, WT, matIntWall, cx, divDoorH + (H-divDoorH)/2, divZ);
+  iEdge(divDoorW, H - divDoorH, WT, cx, divDoorH + (H-divDoorH)/2, divZ);
+  // Interior door pane
+  const idp = new THREE.Mesh(new THREE.PlaneGeometry(divDoorW, divDoorH), matIntGlass.clone());
+  idp.position.set(cx, divDoorH/2, divZ); scene.add(idp);
+
+  // Room labels (blueprint text)
+  function roomLabel(text, lx, lz) {
+    const cv = document.createElement('canvas'); cv.width = 256; cv.height = 64;
+    const ctx = cv.getContext('2d');
+    ctx.fillStyle = 'rgba(0,20,60,0.0)';
+    ctx.fillRect(0,0,256,64);
+    ctx.strokeStyle = '#2266ee'; ctx.lineWidth = 1.5;
+    ctx.strokeRect(2,2,252,60);
+    ctx.font = 'bold 18px monospace'; ctx.fillStyle = '#2266ee';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(text, 128, 32);
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(5, 1.25),
+      new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(cv), transparent: true, depthWrite: false }));
+    m.rotation.x = -Math.PI/2; m.position.set(lx, 0.22, lz); scene.add(m);
+  }
+  // Back room label
+  roomLabel('BACK ROOM', cx, cz - D/2 + D*0.20);
+  // Main room label
+  roomLabel('MAIN ROOM', cx, divZ + (D/2 - (divZ - cz) + D/2) * 0.35 + divZ*0.0 - 1);
+
+  // ── FURNITURE (blueprint box outlines) ──
+
+  // Back room: desk + crate stack (NW corner)
+  iBox(3.2, 0.7, 1.6, matIntFurn, cx - W/2 + WT + 2, 0.52, cz - D/2 + WT + 1.1);
+  iEdge(3.2, 0.7, 1.6, cx - W/2 + WT + 2, 0.52, cz - D/2 + WT + 1.1);
+  // desk chair (small box)
+  iBox(1.2, 0.55, 1.2, matIntFurnHL, cx - W/2 + WT + 1.5, 0.38, cz - D/2 + WT + 2.9);
+  iEdge(1.2, 0.55, 1.2, cx - W/2 + WT + 1.5, 0.38, cz - D/2 + WT + 2.9);
+  // Crate stack NE corner of back room
+  iBox(1.8, 1.8, 1.8, matIntCrate, cx + W/2 - WT - 1.3, 1.0, cz - D/2 + WT + 1.2);
+  iEdge(1.8, 1.8, 1.8, cx + W/2 - WT - 1.3, 1.0, cz - D/2 + WT + 1.2);
+  iBox(1.4, 1.4, 1.4, matIntCrate, cx + W/2 - WT - 1.3, 2.5, cz - D/2 + WT + 1.2);
+  iEdge(1.4, 1.4, 1.4, cx + W/2 - WT - 1.3, 2.5, cz - D/2 + WT + 1.2);
+  // Crate mid back room
+  iBox(1.6, 1.6, 1.6, matIntCrate, cx + 3, 0.9, cz - D/2 + WT + 1.5);
+  iEdge(1.6, 1.6, 1.6, cx + 3, 0.9, cz - D/2 + WT + 1.5);
+
+  // Main room: center table
+  iBox(4.0, 0.75, 2.2, matIntFurn, cx, 0.5, divZ + 2.8);
+  iEdge(4.0, 0.75, 2.2, cx, 0.5, divZ + 2.8);
+  // Chairs around table
+  [[-1.8, 0],[1.8, 0],[0, 1.3],[0, -1.3]].forEach(([ox,oz]) => {
+    iBox(1.0, 0.5, 1.0, matIntFurnHL, cx + ox, 0.35, divZ + 2.8 + oz);
+    iEdge(1.0, 0.5, 1.0, cx + ox, 0.35, divZ + 2.8 + oz);
+  });
+  // Shelving unit along east wall (main room)
+  iBox(0.45, 2.2, 3.5, matIntFurn, cx + W/2 - WT - 0.4, 1.2, divZ + 2.5);
+  iEdge(0.45, 2.2, 3.5, cx + W/2 - WT - 0.4, 1.2, divZ + 2.5);
+  // Shelf cross-lines
+  for (let si = 0; si < 3; si++) {
+    iEdge(0.46, 0.06, 3.5, cx + W/2 - WT - 0.4, 0.6 + si*0.8, divZ + 2.5);
+  }
+  // West-wall crate (main room)
+  iBox(1.6, 1.6, 1.6, matIntCrate, cx - W/2 + WT + 1.1, 0.9, divZ + 3.5);
+  iEdge(1.6, 1.6, 1.6, cx - W/2 + WT + 1.1, 0.9, divZ + 3.5);
+
+  // Windows (blue outlines on north and side walls)
+  // Back room window – north wall
+  const winPaneN = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 1.4), matIntGlass.clone());
+  winPaneN.position.set(cx - 3, H*0.62, cz - D/2 + WT + 0.08); scene.add(winPaneN);
+  iEdge(2.2, 1.4, 0.05, cx - 3, H*0.62, cz - D/2 + WT + 0.08);
+  iEdge(2.2, 1.4, 0.05, cx + 3, H*0.62, cz - D/2 + WT + 0.08);
+  // West wall window
+  const winPaneW = new THREE.Mesh(new THREE.PlaneGeometry(1.8, 1.4), matIntGlass.clone());
+  winPaneW.rotation.y = Math.PI/2;
+  winPaneW.position.set(cx - W/2 + WT + 0.08, H*0.62, divZ + 3); scene.add(winPaneW);
+  iEdge(0.05, 1.4, 1.8, cx - W/2 + WT + 0.08, H*0.62, divZ + 3);
+
+  // Walking path guides (dotted floor lines)
+  // Horizontal path across main room
+  iEdge(W - 2, 0.03, 0.15, cx, 0.22, divZ + 2.0);
+  iEdge(0.15, 0.03, D*0.55, cx, 0.22, divZ + D*0.55/2 - D*0.05);
+
+  // "EXIT" label above door
+  function exitLabel() {
+    const cv = document.createElement('canvas'); cv.width = 128; cv.height = 40;
+    const ctx = cv.getContext('2d');
+    ctx.font = 'bold 22px monospace'; ctx.fillStyle = '#4dffb4';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText('EXIT', 64, 20);
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(3.5, 1.1),
+      new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(cv), transparent: true, depthWrite: false }));
+    m.position.set(cx, doorH + 0.7, cz + D/2 - WT - 0.1); scene.add(m);
+  }
+  exitLabel();
+
+  // Blueprint grid floor overlay
+  const gridHelper = new THREE.GridHelper(W, Math.round(W), 0x112255, 0x0a1530);
+  gridHelper.position.set(cx, 0.19, cz);
+  scene.add(gridHelper);
+
+  // Ambient glow light for interior
+  const intLight = new THREE.PointLight(0x4488ff, 1.2, 30);
+  intLight.position.set(cx, H - 0.5, cz);
+  scene.add(intLight);
+
+  // Collision walls for interior (so player can't walk through walls)
+  // N wall
+  addCol(cx, cz - D/2 + WT/2, W + 1, WT + 0.5);
+  // S wall left
+  addCol(cx - (W/2 - (W-doorW)/4), cz + D/2 - WT/2, (W - doorW)/2 + 0.5, WT + 0.5);
+  // S wall right
+  addCol(cx + (W/2 - (W-doorW)/4), cz + D/2 - WT/2, (W - doorW)/2 + 0.5, WT + 0.5);
+  // W wall
+  addCol(cx - W/2 + WT/2, cz, WT + 0.5, D + 1);
+  // E wall
+  addCol(cx + W/2 - WT/2, cz, WT + 0.5, D + 1);
+
+  // Register exit zone
+  // Exit trigger sits at the south doorstep — player must walk to the glowing marker
+  exitZones.push({ id, x: cx, z: cz + D/2 - 0.6, radius: 1.4 });
+
+  _addColInteriorMode = false;
+}
+
+// Interior state
+var insideInterior = false;
+var currentInteriorId = -1;
+var exteriorPos = new THREE.Vector3();
+var exteriorYaw = 0;
+var interiorCooldown = 0;
+var exteriorDoorFace = 's'; // which face the entry door was on
+
+// Fade overlay
+const fadeEl = document.createElement('div');
+fadeEl.style.cssText = `
+  position:fixed; inset:0; background:#000; z-index:200;
+  opacity:0; pointer-events:none; transition:opacity 0.35s ease;
+`;
+document.body.appendChild(fadeEl);
+
+function fadeTo(opacity, cb) {
+  fadeEl.style.opacity = opacity;
+  setTimeout(cb, 370);
+}
+
+// ── INTERIOR HUD BAR (label + buttons) ──
+const interiorHUD = document.createElement('div');
+interiorHUD.style.cssText = `
+  display:none; position:fixed; top:16px; left:20px;
+  display:none; flex-direction:row; align-items:center; gap:8px;
+  z-index:50; user-select:none;
+`;
+document.body.appendChild(interiorHUD);
+
+// "INTERIOR" badge
+const interiorBadge = document.createElement('div');
+interiorBadge.style.cssText = `
+  background:rgba(0,10,40,0.88); border:1px solid #2266ee;
+  border-radius:8px; padding:6px 14px;
+  font:700 11px monospace; color:#4dffb4; letter-spacing:2px;
+  pointer-events:none;
+`;
+interiorBadge.textContent = 'INTERIOR';
+interiorHUD.appendChild(interiorBadge);
+
+// "Look Outside" button
+const btnLookOutside = document.createElement('button');
+btnLookOutside.textContent = '🔭 Look Outside';
+btnLookOutside.style.cssText = `
+  background:rgba(0,10,40,0.88); border:1px solid #2266ee;
+  border-radius:8px; padding:6px 14px;
+  font:700 11px monospace; color:#aaccff; letter-spacing:1px;
+  cursor:pointer; transition:background 0.15s, color 0.15s;
+`;
+btnLookOutside.onmouseenter = () => { btnLookOutside.style.background='rgba(20,50,120,0.95)'; btnLookOutside.style.color='#fff'; };
+btnLookOutside.onmouseleave = () => { btnLookOutside.style.background='rgba(0,10,40,0.88)'; btnLookOutside.style.color='#aaccff'; };
+interiorHUD.appendChild(btnLookOutside);
+
+// "Leave House" button
+const btnLeaveHouse = document.createElement('button');
+btnLeaveHouse.textContent = '🚪 Leave House';
+btnLeaveHouse.style.cssText = `
+  background:rgba(0,10,40,0.88); border:1px solid #4dffb4;
+  border-radius:8px; padding:6px 14px;
+  font:700 11px monospace; color:#4dffb4; letter-spacing:1px;
+  cursor:pointer; transition:background 0.15s, color 0.15s;
+`;
+btnLeaveHouse.onmouseenter = () => { btnLeaveHouse.style.background='rgba(0,60,40,0.95)'; btnLeaveHouse.style.color='#fff'; };
+btnLeaveHouse.onmouseleave = () => { btnLeaveHouse.style.background='rgba(0,10,40,0.88)'; btnLeaveHouse.style.color='#4dffb4'; };
+btnLeaveHouse.onclick = () => exitInterior();
+interiorHUD.appendChild(btnLeaveHouse);
+
+// ── LOOK OUTSIDE PANEL ──
+const lookPanel = document.createElement('div');
+lookPanel.style.cssText = `
+  display:none; position:fixed; top:70px; left:20px;
+  width:320px; height:200px;
+  border:2px solid #2266ee; border-radius:10px;
+  overflow:hidden; z-index:49; background:#000;
+  box-shadow:0 0 24px rgba(34,102,238,0.5);
+`;
+document.body.appendChild(lookPanel);
+
+// Label overlay on the panel
+const lookPanelLabel = document.createElement('div');
+lookPanelLabel.style.cssText = `
+  position:absolute; top:6px; left:10px;
+  font:700 9px monospace; color:#2266ee; letter-spacing:2px;
+  pointer-events:none; z-index:2; text-transform:uppercase;
+`;
+lookPanelLabel.textContent = 'Outside View';
+lookPanel.appendChild(lookPanelLabel);
+
+// Close button on panel
+const lookPanelClose = document.createElement('div');
+lookPanelClose.style.cssText = `
+  position:absolute; top:4px; right:8px;
+  font:700 12px monospace; color:#2266ee; cursor:pointer;
+  z-index:2; padding:2px 6px; border-radius:4px;
+`;
+lookPanelClose.textContent = '✕';
+lookPanelClose.onclick = () => { lookPanel.style.display='none'; btnLookOutside.textContent='🔭 Look Outside'; lookingOutside=false; };
+lookPanel.appendChild(lookPanelClose);
+
+// Second renderer for outside view
+var outsideRenderer = null;
+var outsideCam = null;
+var lookingOutside = false;
+
+function initOutsideRenderer() {
+  if (outsideRenderer) return;
+  outsideRenderer = new THREE.WebGLRenderer({ antialias: false });
+  outsideRenderer.setSize(320, 200);
+  outsideRenderer.setPixelRatio(1);
+  outsideRenderer.shadowMap.enabled = false;
+  lookPanel.insertBefore(outsideRenderer.domElement, lookPanelLabel);
+
+  outsideCam = new THREE.PerspectiveCamera(68, 320/200, 0.1, 600);
+}
+
+function tickOutsideView() {
+  if (!lookingOutside || !outsideRenderer || !outsideCam) return;
+  // Position outside cam above where the player entered, looking down-ish
+  outsideCam.position.set(
+    exteriorPos.x - Math.sin(exteriorYaw) * 14,
+    exteriorPos.y + 10,
+    exteriorPos.z - Math.cos(exteriorYaw) * 14
+  );
+  outsideCam.lookAt(exteriorPos.x, exteriorPos.y + 1, exteriorPos.z);
+  outsideRenderer.render(scene, outsideCam);
+}
+
+btnLookOutside.onclick = () => {
+  lookingOutside = !lookingOutside;
+  if (lookingOutside) {
+    initOutsideRenderer();
+    lookPanel.style.display = 'block';
+    btnLookOutside.textContent = '🔭 Hide Outside';
+    // unlock pointer lock so buttons are clickable
+    if (document.pointerLockElement) document.exitPointerLock();
+  } else {
+    lookPanel.style.display = 'none';
+    btnLookOutside.textContent = '🔭 Look Outside';
+  }
+};
+
+function enterInterior(zoneId, doorX, doorZ) {
+  if (interiorCooldown > 0) return;
+  if (insideInterior) return;
+
+  // Build interior on first visit
+  if (!builtInteriors[zoneId]) {
+    const slotX = INTERIOR_BASE_X + zoneId * INTERIOR_SLOT_W;
+    buildInterior(zoneId, slotX, 0);
+    builtInteriors[zoneId] = { cx: slotX, cz: 0 };
+  }
+  const { cx, cz } = builtInteriors[zoneId];
+
+  exteriorPos.copy(player.position);
+  exteriorYaw = yaw;
+  // find which face this door was on so we can push clear on exit
+  const _zone = doorEntryZones.find(z => z.id === zoneId);
+  exteriorDoorFace = _zone ? _zone.face : 's';
+
+  fadeTo(1, () => {
+    insideInterior = true;
+    currentInteriorId = zoneId;
+    interiorCooldown = 2.0;
+    // Spawn a few units inside the room, away from the exit trigger
+    player.position.set(cx, 0, cz + 1.5);
+    yaw = Math.PI; // face north (into the room)
+    pitch = 0.3;
+    interiorHUD.style.display = 'flex';
+    updateInteriorUI(true);
+    fadeTo(0, () => {});
+  });
+}
+
+function exitInterior() {
+  if (!insideInterior) return;
+  if (interiorCooldown > 0) return;
+
+  fadeTo(1, () => {
+    insideInterior = false;
+    currentInteriorId = -1;
+    interiorCooldown = 2.0;
+    player.position.copy(exteriorPos);
+    // push player outward from the door face, well clear of the building collider
+    const _pushDist = 5.5;
+    if      (exteriorDoorFace === 's') player.position.z += _pushDist;
+    else if (exteriorDoorFace === 'n') player.position.z -= _pushDist;
+    else if (exteriorDoorFace === 'e') player.position.x += _pushDist;
+    else if (exteriorDoorFace === 'w') player.position.x -= _pushDist;
+    player.position.y = 0;
+    yaw = exteriorYaw;
+    interiorHUD.style.display = 'none';
+    lookPanel.style.display = 'none';
+    lookingOutside = false;
+    btnLookOutside.textContent = '🔭 Look Outside';
+    updateInteriorUI(false);
+    fadeTo(0, () => {});
+  });
+}
+
+function updateInteriorUI(inside) {
+  const ui = document.getElementById('ui');
+  if (inside) {
+    ui.innerHTML = 'WASD — Move &nbsp;|&nbsp; Mouse — Look &nbsp;|&nbsp; Walk to <span style="color:#4dffb4">EXIT</span> door to leave';
+  } else {
+    ui.innerHTML = 'WASD — Move &nbsp;|&nbsp; Click — Lock Mouse &nbsp;|&nbsp; Mouse — Look &nbsp;|&nbsp; Shift — Sprint &nbsp;|&nbsp; Space — Jump &nbsp;|&nbsp; Double-Space — Fly &nbsp;|&nbsp; Ctrl — Descend';
+  }
+}
+
+// Proximity check injected into game loop — patch animate to call this
+const _origAnimate = animate;
+// We can't easily patch animate since it's already called; instead hook via a ticker
+
+function tickInteriorZones(dt) {
+  interiorCooldown = Math.max(0, interiorCooldown - dt);
+
+  if (!insideInterior) {
+    // Check door entry zones
+    for (const zone of doorEntryZones) {
+      const dx = player.position.x - zone.x;
+      const dz = player.position.z - zone.z;
+      if (Math.hypot(dx, dz) < 1.6 && player.position.y < 2) {
+        enterInterior(zone.id, zone.x, zone.z);
+        break;
+      }
+    }
+  } else {
+    // Check exit zones
+    for (const ez of exitZones) {
+      if (ez.id !== currentInteriorId) continue;
+      const dx = player.position.x - ez.x;
+      const dz = player.position.z - ez.z;
+      if (Math.hypot(dx, dz) < ez.radius && player.position.y < 2) {
+        exitInterior();
+        break;
+      }
+    }
+  }
+}
+
+// Hook tickInteriorZones into the existing animate loop
+// by appending a setInterval (runs alongside requestAnimationFrame)
+const _interiorTickInterval = setInterval(() => {
+  const now2 = performance.now();
+  if (!_interiorTickInterval._last) _interiorTickInterval._last = now2;
+  const dt2 = Math.min((now2 - _interiorTickInterval._last) / 1000, 0.1);
+  _interiorTickInterval._last = now2;
+  tickInteriorZones(dt2);
+}, 80);
 
 })();
 </script>

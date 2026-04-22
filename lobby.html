@@ -41,26 +41,6 @@ canvas { display:block; }
   display:inline-block; color:#4dffb4; font:700 11px monospace;
 }
 
-/* character select */
-#char-section {
-  padding:14px 20px 12px;
-  border-bottom:1px solid rgba(255,255,255,0.06);
-}
-#char-section h2 { font:600 10px monospace; color:#888; letter-spacing:2px; text-transform:uppercase; margin-bottom:10px; }
-#char-cards {
-  display:flex; gap:8px;
-}
-.char-card {
-  flex:1; background:rgba(255,255,255,0.04); border:1px solid rgba(255,255,255,0.08);
-  border-radius:6px; padding:10px 6px 8px; text-align:center; cursor:pointer;
-  transition:all 0.15s;
-}
-.char-card:hover { background:rgba(255,255,255,0.09); border-color:rgba(255,255,255,0.18); }
-.char-card.selected { background:rgba(77,255,180,0.1); border-color:#4dffb4; }
-.char-icon { font-size:22px; display:block; margin-bottom:4px; }
-.char-name { font:700 9px monospace; color:#ccc; text-transform:uppercase; letter-spacing:1px; }
-.char-role { font:10px monospace; color:#555; margin-top:2px; }
-
 /* players list */
 #players-section {
   flex:1; display:flex; flex-direction:column; overflow:hidden;
@@ -104,7 +84,7 @@ canvas { display:block; }
 }
 #team-section h2 { font:600 10px monospace; color:#888; letter-spacing:2px; text-transform:uppercase; margin-bottom:10px; }
 .team-slots {
-  display:flex; gap:6px;
+  display:grid; grid-template-columns:repeat(5,1fr); gap:6px;
 }
 .team-slot {
   flex:1; height:32px; border-radius:5px; border:1px dashed rgba(255,255,255,0.12);
@@ -215,46 +195,30 @@ canvas { display:block; }
     <div class="sub"><span id="online-count">6</span> players online</div>
   </div>
 
-  <div id="char-section">
-    <h2>Character</h2>
-    <div id="char-cards">
-      <div class="char-card selected" data-char="scout" onclick="selectChar(this)">
-        <span class="char-icon">🏃</span>
-        <div class="char-name">Scout</div>
-        <div class="char-role">Fast</div>
-      </div>
-      <div class="char-card" data-char="heavy" onclick="selectChar(this)">
-        <span class="char-icon">🛡️</span>
-        <div class="char-name">Heavy</div>
-        <div class="char-role">Tank</div>
-      </div>
-      <div class="char-card" data-char="sniper" onclick="selectChar(this)">
-        <span class="char-icon">🎯</span>
-        <div class="char-name">Sniper</div>
-        <div class="char-role">Range</div>
-      </div>
-    </div>
-  </div>
-
   <div id="players-section">
     <h2>Players</h2>
     <div id="player-list">
       <div class="player-row you">
         <div class="p-dot green"></div>
         <div class="p-name">You</div>
-        <div class="p-char">Scout</div>
         <div class="p-badge">You</div>
       </div>
     </div>
   </div>
 
   <div id="team-section">
-    <h2>Team <span style="color:#555;font-weight:400">(0/4)</span></h2>
+    <h2>Team <span style="color:#555;font-weight:400">(0/10)</span></h2>
     <div class="team-slots">
       <div class="team-slot filled" id="slot0">You</div>
       <div class="team-slot" id="slot1">+</div>
       <div class="team-slot" id="slot2">+</div>
       <div class="team-slot" id="slot3">+</div>
+      <div class="team-slot" id="slot4">+</div>
+      <div class="team-slot" id="slot5">+</div>
+      <div class="team-slot" id="slot6">+</div>
+      <div class="team-slot" id="slot7">+</div>
+      <div class="team-slot" id="slot8">+</div>
+      <div class="team-slot" id="slot9">+</div>
     </div>
   </div>
 
@@ -541,6 +505,27 @@ const NPC_DATA = [
   { name:'Nova_7',      color:M.pBody3, x: 0, z:-8, char:'Sniper' },
 ];
 
+// name label helper — canvas texture sprite above head
+function makeNameLabel(name){
+  const canvas=document.createElement('canvas');
+  canvas.width=256; canvas.height=48;
+  const ctx=canvas.getContext('2d');
+  ctx.font='bold 22px monospace';
+  ctx.textAlign='center';
+  ctx.textBaseline='middle';
+  ctx.fillStyle='rgba(0,0,0,0.55)';
+  const tw=ctx.measureText(name).width;
+  ctx.fillRect(128-tw/2-8,8,tw+16,32);
+  ctx.fillStyle='#4dffb4';
+  ctx.fillText(name,128,24);
+  const tex=new THREE.CanvasTexture(canvas);
+  const mat=new THREE.SpriteMaterial({map:tex,depthTest:false,transparent:true});
+  const sprite=new THREE.Sprite(mat);
+  sprite.scale.set(2.4,0.45,1);
+  sprite.position.y=3.1;
+  return sprite;
+}
+
 const npcGroups = NPC_DATA.map(d=>{
   const g=new THREE.Group(); g.position.set(d.x,0,d.z); scene.add(g);
   const b=new THREE.Mesh(new THREE.BoxGeometry(0.8,1.1,0.55), d.color);
@@ -551,6 +536,7 @@ const npcGroups = NPC_DATA.map(d=>{
   ll.position.set(-0.22,0.48,0); g.add(ll);
   const rl=new THREE.Mesh(new THREE.BoxGeometry(0.33,0.95,0.38), M.pLegs);
   rl.position.set(0.22,0.48,0); g.add(rl);
+  g.add(makeNameLabel(d.name));
   g._ll=ll; g._rl=rl; g._t=Math.random()*10; g._idle=true;
   g._wanderTimer=Math.random()*4; g._wx=d.x; g._wz=d.z;
   g._tx=d.x; g._tz=d.z;
@@ -565,9 +551,10 @@ let yaw=Math.PI, pitch=0.3;
 const CAM_DIST=9, CAM_H=4.5;
 function updateCam(){
   const{x,y,z}=player.position;
+  const camY=Math.min(y+CAM_H+pitch*3, 7.2);
   camera.position.set(
     x-Math.sin(yaw)*CAM_DIST,
-    y+CAM_H+pitch*5,
+    camY,
     z-Math.cos(yaw)*CAM_DIST
   );
   camera.lookAt(x,y+2.2,z);
@@ -595,7 +582,7 @@ document.addEventListener('pointerlockchange',()=>{
 document.addEventListener('mousemove',e=>{
   if(!locked) return;
   yaw  -=e.movementX*0.0022;
-  pitch =Math.max(-0.5,Math.min(0.9,pitch-e.movementY*0.0022));
+  pitch =Math.max(-0.5,Math.min(0.6,pitch-e.movementY*0.0022));
 });
 
 // jump
@@ -704,9 +691,21 @@ let chatOpen = false;
 let unread = 0;
 
 const COLORS = ['green','blue','yellow','red'];
-const BOT_NAMES = ['xX_Viper_Xx','ColdBlaze','Raven_99','GhostByte','Nova_7'];
-const BOT_CHARS = ['Heavy','Sniper','Scout','Heavy','Sniper'];
-const BOT_COLORS = ['other1','other2','other3','other1','other2'];
+const BOT_NAMES = [
+  'xX_Viper_Xx','ColdBlaze','Raven_99','GhostByte','Nova_7',
+  'Phantom_K','SteelWolf','IronClad7','ZeroShot','Blitz_X',
+  'ShadowRun','KryptoFrag','DuskBlade','ReaperQ'
+];
+const BOT_CHARS = [
+  'Heavy','Sniper','Scout','Heavy','Sniper',
+  'Scout','Heavy','Sniper','Scout','Heavy',
+  'Sniper','Scout','Heavy','Sniper'
+];
+const BOT_COLORS = [
+  'other1','other2','other3','other1','other2',
+  'other3','other1','other2','other3','other1',
+  'other2','other3','other1','other2'
+];
 const BOT_LINES = [
   'ready when you are',
   'lets run it',
@@ -719,6 +718,18 @@ const BOT_LINES = [
   'the compound map is fire',
   'ill take scout',
   'need one more for team',
+  'last game was insane',
+  'dont rush B',
+  'calling heavy this round',
+  'who got flank?',
+  'clean lobby tonight',
+  'anyone got comms?',
+  'lets not wipe on spawn again',
+  'full team or we wait',
+  'holding mid dont push yet',
+  'rotate left at start',
+  'i got sniper locked',
+  'compound always goes long',
 ];
 
 // populate player list
@@ -726,7 +737,7 @@ let playerCount = 1;
 function addPlayerRow(name, charName, dotColor, colorClass, isBadge){
   const row = document.createElement('div');
   row.className = 'player-row';
-  row.innerHTML = `<div class="p-dot ${dotColor}"></div><div class="p-name">${name}</div><div class="p-char">${charName}</div>${isBadge?`<div class="p-badge leader">Host</div>`:''}`;
+  row.innerHTML = `<div class="p-dot ${dotColor}"></div><div class="p-name">${name}</div>${isBadge?`<div class="p-badge leader">Host</div>`:''}`;
   document.getElementById('player-list').appendChild(row);
   playerCount++;
   document.getElementById('online-count').textContent = playerCount;
@@ -785,35 +796,29 @@ function toggleChat(){
   }
 }
 
-// character select
-let selectedChar = 'Scout';
-function selectChar(el){
-  document.querySelectorAll('.char-card').forEach(c=>c.classList.remove('selected'));
-  el.classList.add('selected');
-  selectedChar = el.querySelector('.char-name').textContent;
-  // update your row
-  const yourRow = document.querySelector('.player-row.you .p-char');
-  if(yourRow) yourRow.textContent = selectedChar;
-  showToast('Class: '+selectedChar);
-}
-
 // team slots
 let teamMembers = ['You'];
 function inviteRandom(){
   const available = BOT_NAMES.filter(n=>!teamMembers.includes(n));
   if(available.length===0){ showToast('No more players to invite'); return; }
-  if(teamMembers.length>=4){ showToast('Team full (4/4)'); return; }
+  if(teamMembers.length>=10){ showToast('Team full (10/10)'); return; }
   const pick = available[Math.floor(Math.random()*available.length)];
   teamMembers.push(pick);
   const idx = teamMembers.length-1;
   const slot = document.getElementById('slot'+idx);
   if(slot){ slot.textContent=pick; slot.classList.add('filled'); }
-  document.querySelector('#team-section h2').innerHTML = `Team <span style="color:#555;font-weight:400">(${teamMembers.length}/4)</span>`;
+  document.querySelector('#team-section h2').innerHTML = `Team <span style="color:#555;font-weight:400">(${teamMembers.length}/10)</span>`;
   showToast(pick+' joined your team');
 }
 
 // start game
 function startGame(){
+  // persist team bots (exclude 'You') so map.html can spawn them
+  const bots = teamMembers.filter(n=>n!=='You').map(n=>{
+    const i = BOT_NAMES.indexOf(n);
+    return { name: n, char: i>=0 ? BOT_CHARS[i] : 'Scout' };
+  });
+  localStorage.setItem('teamBots', JSON.stringify(bots));
   showToast('Launching Compound...');
   setTimeout(()=>{ window.location.href='map.html'; }, 1800);
 }

@@ -1,0 +1,1220 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Challenge Room</title>
+<style>
+* { margin:0; padding:0; box-sizing:border-box; }
+body { background:#0a0a0f; overflow:hidden; font-family:monospace; }
+canvas { display:block; }
+
+/* ── OVERLAY SCREENS ── */
+#overlay {
+  position:fixed; inset:0; display:flex; align-items:center; justify-content:center;
+  pointer-events:none; z-index:10;
+}
+
+/* ── COUNTDOWN ── */
+#countdown {
+  display:none; position:fixed; inset:0; align-items:center; justify-content:center;
+  z-index:20; pointer-events:none;
+}
+#countdown-num {
+  font:900 180px monospace; color:#fff;
+  text-shadow:0 0 60px #ff4400, 0 0 120px #ff4400;
+  animation:pulse 1s ease-in-out;
+}
+@keyframes pulse { 0%{transform:scale(1.4);opacity:0} 30%{transform:scale(1);opacity:1} 90%{opacity:1} 100%{opacity:0} }
+
+/* ── HUD BAR ── */
+#hud {
+  position:fixed; top:0; left:0; right:0;
+  background:rgba(0,0,0,0.75); border-bottom:1px solid rgba(255,255,255,0.08);
+  padding:10px 20px; display:flex; align-items:center; gap:16px;
+  z-index:15; user-select:none;
+}
+#round-label {
+  font:700 11px monospace; letter-spacing:3px; text-transform:uppercase; color:#888;
+}
+#phase-label {
+  font:700 13px monospace; color:#fff; flex:1; text-align:center;
+}
+#timer-bar-wrap {
+  width:180px; height:8px; background:rgba(255,255,255,0.1); border-radius:4px; overflow:hidden;
+}
+#timer-bar {
+  height:100%; background:#4dffb4; border-radius:4px; transition:width 0.1s linear;
+  box-shadow:0 0 8px #4dffb4;
+}
+
+/* ── COMPETITOR CARDS ── */
+#competitor-ui {
+  position:fixed; bottom:0; left:0; right:0;
+  padding:14px 20px; display:flex; justify-content:space-between; align-items:flex-end;
+  pointer-events:none; z-index:15;
+}
+.comp-card {
+  background:rgba(0,0,0,0.8); border:1px solid rgba(255,255,255,0.1);
+  border-radius:10px; padding:10px 16px; min-width:180px;
+  display:flex; flex-direction:column; gap:4px;
+}
+.comp-card.left { border-color:rgba(255,120,60,0.5); }
+.comp-card.right { border-color:rgba(60,160,255,0.5); align-items:flex-end; }
+.comp-name { font:700 14px monospace; color:#fff; }
+.comp-card.left .comp-name { color:#ff8844; }
+.comp-card.right .comp-name { color:#44aaff; }
+.comp-stake {
+  font:11px monospace; color:#aaa; line-height:1.4; max-width:170px;
+}
+.comp-result {
+  font:700 12px monospace; letter-spacing:1px; display:none;
+}
+.comp-result.win  { color:#4dffb4; display:block; }
+.comp-result.loss { color:#ff4455; display:block; }
+
+/* vote widget hover states */
+#vote-btn-a:hover { background:rgba(255,136,68,0.22) !important; }
+#vote-btn-b:hover { background:rgba(68,170,255,0.22) !important; }
+
+/* ── RESULT SPLASH ── */
+#result-splash {
+  display:none; position:fixed; inset:0; background:rgba(0,0,0,0.82);
+  align-items:center; justify-content:center; flex-direction:column; gap:20px;
+  z-index:30;
+}
+#result-splash.show { display:flex; }
+#result-title { font:900 52px monospace; letter-spacing:4px; text-transform:uppercase; }
+#result-title.orange { color:#ff8844; text-shadow:0 0 40px #ff8844; }
+#result-title.blue   { color:#44aaff; text-shadow:0 0 40px #44aaff; }
+#result-effect {
+  font:700 18px monospace; color:#fff; text-align:center;
+  background:rgba(255,255,255,0.07); padding:14px 28px; border-radius:8px;
+  max-width:440px; line-height:1.6;
+}
+#result-voter-results {
+  font:13px monospace; color:#aaa; text-align:center; line-height:2;
+}
+#result-continue {
+  margin-top:10px; padding:12px 36px;
+  background:rgba(255,255,255,0.08); border:1px solid rgba(255,255,255,0.2);
+  color:#fff; font:700 12px monospace; letter-spacing:2px; border-radius:6px;
+  cursor:pointer; text-transform:uppercase; transition:all 0.2s;
+}
+#result-continue:hover { background:rgba(255,255,255,0.16); }
+#result-countdown {
+  margin-top:10px; font:700 13px monospace; color:#888; letter-spacing:2px;
+}
+
+/* ── MINIGAME ANNOUNCE ── */
+#minigame-announce {
+  display:none; position:fixed; inset:0; background:rgba(0,0,0,0.88);
+  align-items:center; justify-content:center; flex-direction:column; gap:16px;
+  z-index:25;
+}
+#minigame-announce.show { display:flex; }
+#mg-title { font:900 38px monospace; color:#fff; letter-spacing:3px; text-transform:uppercase; }
+#mg-desc  { font:14px monospace; color:#999; text-align:center; max-width:400px; line-height:1.8; }
+#mg-starting { font:700 13px monospace; color:#4dffb4; letter-spacing:2px; }
+
+/* ── EFFECTS BANNER ── */
+#effect-banner {
+  display:none; position:fixed; top:60px; left:50%; transform:translateX(-50%);
+  background:rgba(0,0,0,0.85); border:1px solid rgba(255,255,255,0.15);
+  border-radius:8px; padding:10px 22px; z-index:16; pointer-events:none;
+}
+#effect-banner.show { display:block; }
+#effect-text { font:700 12px monospace; color:#ffdd44; text-align:center; letter-spacing:1px; }
+
+/* ── TELEPORT FLASH ── */
+#tele-flash {
+  display:none; position:fixed; inset:0; background:#fff;
+  z-index:50; pointer-events:none;
+}
+</style>
+</head>
+<body>
+
+<div id="tele-flash"></div>
+
+<!-- HUD -->
+<div id="hud">
+  <span id="round-label">Round 0 / 0</span>
+  <span id="phase-label">Waiting...</span>
+  <div id="timer-bar-wrap"><div id="timer-bar" style="width:100%"></div></div>
+</div>
+
+<!-- Competitor cards -->
+<div id="competitor-ui">
+  <div class="comp-card left" id="card-a">
+    <div class="comp-name" id="name-a">—</div>
+    <div class="comp-stake" id="stake-a"></div>
+    <div class="comp-result" id="result-a"></div>
+  </div>
+  <div class="comp-card right" id="card-b">
+    <div class="comp-name" id="name-b">—</div>
+    <div class="comp-stake" id="stake-b"></div>
+    <div class="comp-result" id="result-b"></div>
+  </div>
+</div>
+
+<!-- Vote widget — only visible when YOU are a spectator during a live match -->
+<div id="vote-widget" style="
+  display:none; position:fixed; top:60px; right:14px; width:220px;
+  background:rgba(0,0,0,0.82); border:1px solid rgba(255,255,255,0.1);
+  border-radius:10px; overflow:hidden; z-index:15;
+">
+  <!-- header -->
+  <div style="padding:8px 14px; background:rgba(255,255,255,0.04);
+    font:700 9px monospace; color:#666; letter-spacing:2px; text-transform:uppercase;
+    border-bottom:1px solid rgba(255,255,255,0.06);">
+    Who will win?
+  </div>
+
+  <!-- your vote buttons -->
+  <div id="vote-buttons" style="display:flex; gap:8px; padding:12px 14px;">
+    <button id="vote-btn-a" onclick="castPlayerVote('a')" style="
+      flex:1; padding:10px 6px; border-radius:6px; border:2px solid rgba(255,136,68,0.4);
+      background:rgba(255,136,68,0.08); color:#ff8844; font:700 12px monospace;
+      cursor:pointer; transition:all 0.15s; letter-spacing:1px;
+    ">—</button>
+    <button id="vote-btn-b" onclick="castPlayerVote('b')" style="
+      flex:1; padding:10px 6px; border-radius:6px; border:2px solid rgba(68,170,255,0.4);
+      background:rgba(68,170,255,0.08); color:#44aaff; font:700 12px monospace;
+      cursor:pointer; transition:all 0.15s; letter-spacing:1px;
+    ">—</button>
+  </div>
+
+  <!-- already voted state -->
+  <div id="vote-confirm" style="display:none; padding:4px 14px 10px; font:11px monospace; color:#4dffb4; text-align:center;">
+    ✓ Vote locked in
+  </div>
+
+  <!-- spectator tally bar -->
+  <div style="padding:0 14px 12px;">
+    <div style="font:700 9px monospace; color:#555; letter-spacing:1px; text-transform:uppercase; margin-bottom:6px;">
+      Spectator votes
+    </div>
+    <div style="display:flex; align-items:center; gap:6px;">
+      <span id="tally-a" style="font:700 11px monospace; color:#ff8844; min-width:20px;">0</span>
+      <div style="flex:1; height:6px; background:rgba(255,255,255,0.08); border-radius:3px; overflow:hidden;">
+        <div id="tally-bar-a" style="height:100%; background:#ff8844; border-radius:3px; width:50%; transition:width 0.3s;"></div>
+      </div>
+      <div style="flex:1; height:6px; background:rgba(255,255,255,0.08); border-radius:3px; overflow:hidden; transform:scaleX(-1);">
+        <div id="tally-bar-b" style="height:100%; background:#44aaff; border-radius:3px; width:50%; transition:width 0.3s;"></div>
+      </div>
+      <span id="tally-b" style="font:700 11px monospace; color:#44aaff; min-width:20px; text-align:right;">0</span>
+    </div>
+  </div>
+</div>
+
+<!-- Round schedule panel (left side) -->
+<div id="schedule-panel" style="
+  position:fixed; top:60px; left:14px; width:200px;
+  background:rgba(0,0,0,0.78); border:1px solid rgba(255,255,255,0.08);
+  border-radius:10px; overflow:hidden; z-index:15;
+">
+  <div style="padding:8px 14px; background:rgba(255,255,255,0.04);
+    font:700 9px monospace; color:#666; letter-spacing:2px; text-transform:uppercase;
+    border-bottom:1px solid rgba(255,255,255,0.06);">
+    MATCH SCHEDULE
+  </div>
+  <div id="schedule-list"></div>
+</div>
+
+<!-- Countdown -->
+<div id="countdown"><div id="countdown-num">3</div></div>
+
+<!-- Minigame announce -->
+<div id="minigame-announce">
+  <div id="mg-title">TILE DASH</div>
+  <div id="mg-desc">A tile will glow and cycle across the floor.<br>When it <strong style="color:#00ff88">locks green</strong> — race to stand on it!<br>Use <strong style="color:#fff">Arrow Keys / WASD</strong> to move between tiles.</div>
+  <div id="mg-starting">Starting in <span id="mg-count">3</span>...</div>
+</div>
+
+<!-- Big centre phase text (shown during game) -->
+<div id="big-phase" style="
+  display:none; position:fixed; top:50%; left:50%; transform:translate(-50%,-50%);
+  font:900 48px monospace; letter-spacing:4px; text-transform:uppercase;
+  color:#fff; text-shadow:0 0 40px #fff; pointer-events:none; z-index:18;
+  text-align:center; line-height:1.4;
+"></div>
+
+<!-- Result splash -->
+<div id="result-splash">
+  <div id="result-title">PLAYER WINS</div>
+  <div id="result-effect"></div>
+  <div id="result-voter-results"></div>
+  <div id="result-countdown">Continuing in 5...</div>
+</div>
+
+<!-- Effect banner -->
+<div id="effect-banner"><div id="effect-text"></div></div>
+
+
+<script src="three.min.js"></script>
+<script>
+(function(){
+
+// ═══════════════════════════════════════
+//  WORLD EFFECTS — persistent state that
+//  carries round-to-round this session
+// ═══════════════════════════════════════
+const worldState = {
+  monstersRoam:   false,
+  gatherBonus:    1.0,   // multiplier
+  moveDebuffs:    {},    // playerName → speed multiplier
+  moveBuffs:      {},
+};
+
+
+// ═══════════════════════════════════════
+//  PLAYER ROSTER — loaded from map state
+// ═══════════════════════════════════════
+const YOU = 'You';
+
+// Read roster from map state saved in localStorage
+// Falls back to a default 4-player set if launched standalone
+(function() {
+  try {
+    const saved = localStorage.getItem('mapState');
+    if (saved) {
+      const s = JSON.parse(saved);
+      if (s.roster && s.roster.length) return; // will be read below
+    }
+  } catch(e) {}
+})();
+
+function loadRoster() {
+  try {
+    const saved = localStorage.getItem('mapState');
+    if (saved) {
+      const s = JSON.parse(saved);
+      if (s.roster && s.roster.length) {
+        return s.roster.map(r => r.name);
+      }
+    }
+  } catch(e) {}
+  // standalone fallback
+  return ['You', 'Atlas', 'Vega', 'Rook'];
+}
+
+const ALL_PLAYERS = loadRoster();
+
+// Possible stakes each player can carry into a round
+const STAKES = [
+  "Can't stay in a house for more than 15 seconds.",
+  'Alien invasion — extraterrestrial threats descend on the map.',
+  'Fog rolls in — all players have limited vision.',
+  'Monsters roam the streets.',
+  'Monsters run faster.',
+  'Random areas get struck and deal damage.',
+  'Monsters spawn more frequently and attack aggressively.',
+  'Houses can be damaged and destroyed.',
+  'Players are locked out of all houses.',
+  'Monsters are hard to see — only shadows and sounds.',
+  'No sprinting — all players walk only.',
+  'Stay too long in one spot and you are randomly teleported anywhere on the map.',
+  'A random player is blindfolded for 10 seconds every 30 seconds.',
+];
+
+// ═══════════════════════════════════════
+//  ROUND ENGINE
+// ═══════════════════════════════════════
+let currentRound = 0;
+// Always exactly 1 match per challenge event — 2 random players compete, rest spectate
+const MAX_ROUNDS = 1;
+let competitorA, competitorB, spectators;
+let stakeA, stakeB;
+let roundPhase = 'idle'; // idle | announce | play | result
+let phaseTimer  = 0;
+let phaseDuration = 0;
+let minigameActive = false;
+let winnerName = null;
+let activeEffects = [];
+
+// ── MINIGAME STATE ──
+let tiles = [];           // { mesh, isTarget, lit }
+let targetTile = null;
+let playerTile = null;    // which tile player is on
+let botMoveCooldown = 0;
+let flashPhase = 0;       // 0=off, 1=cycling, 2=freeze, 3=revealed
+let flashTimer  = 0;
+const FLASH_CYCLE  = 5.0;  // seconds tiles cycle before reveal (slow enough to follow)
+const FREEZE_TIME  = 1.2;  // freeze pause between cycling and green reveal
+const REACT_TIME   = 4.0;  // seconds after reveal to step on tile (generous window)
+
+// Per-round spectator votes: { name → 'a'|'b' }
+let spectatorVotes = {};
+
+// ── APPLY WORLD EFFECT ──
+function applyEffect(winner, effA, effB) {
+  const eff = winner === competitorA ? effA : effB;
+  activeEffects.push(eff);
+  showEffectBanner(eff);
+}
+
+// ═══════════════════════════════════════
+//  THREE.JS SETUP
+// ═══════════════════════════════════════
+const renderer = new THREE.WebGLRenderer({ antialias:true });
+renderer.setSize(innerWidth, innerHeight);
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.2;
+document.body.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x0d0d1a);
+scene.fog = new THREE.FogExp2(0x0d0d1a, 0.025);
+
+const camera = new THREE.PerspectiveCamera(68, innerWidth/innerHeight, 0.1, 300);
+camera.position.set(0,14,22);
+camera.lookAt(0,0,0);
+
+window.addEventListener('resize', ()=>{
+  camera.aspect = innerWidth/innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+});
+
+// ── LIGHTING ──
+scene.add(new THREE.AmbientLight(0x3344cc, 1.0)); // brighter ambient so floor is visible
+
+const spot = new THREE.SpotLight(0xffffff, 6.0, 80, Math.PI/3.5, 0.35, 1.0);
+spot.position.set(0, 22, 0);
+spot.castShadow = true;
+spot.shadow.mapSize.width = spot.shadow.mapSize.height = 1024;
+scene.add(spot); scene.add(spot.target);
+
+const rimL = new THREE.DirectionalLight(0xff4422, 0.9);
+rimL.position.set(-20,10,5); scene.add(rimL);
+const rimR = new THREE.DirectionalLight(0x2244ff, 0.9);
+rimR.position.set( 20,10,5); scene.add(rimR);
+
+// ── MATERIALS ──
+const matFloor  = new THREE.MeshStandardMaterial({ color:0x111122, roughness:0.9, metalness:0.1 });
+const matTile   = new THREE.MeshLambertMaterial({ color:0x1a1a2e });
+const matWall   = new THREE.MeshLambertMaterial({ color:0x0d0d18 });
+const matGlass  = new THREE.MeshLambertMaterial({ color:0x1133aa, transparent:true, opacity:0.18, side:THREE.DoubleSide });
+const matLine   = new THREE.LineBasicMaterial({ color:0x334488 });
+const matRing   = new THREE.MeshBasicMaterial({ color:0x223366, wireframe:true });
+
+function mkBox(w,h,d,mat,x,y,z){
+  const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);
+  m.position.set(x,y,z); m.castShadow=true; m.receiveShadow=true;
+  scene.add(m); return m;
+}
+
+// ─────────────────────────────────────────
+//  ARENA GEOMETRY
+// ─────────────────────────────────────────
+
+// Floor base
+mkBox(28,0.4,28, matFloor, 0,-0.2,0);
+
+// Perimeter walls (low)
+mkBox(28,3,0.5, matWall,  0,1.5,-14);
+mkBox(28,3,0.5, matWall,  0,1.5, 14);
+mkBox(0.5,3,28, matWall, -14,1.5, 0);
+mkBox(0.5,3,28, matWall,  14,1.5, 0);
+
+// Glass upper walls
+mkBox(28,4,0.3, matGlass,  0,4.5,-14);
+mkBox(28,4,0.3, matGlass,  0,4.5, 14);
+mkBox(0.3,4,28, matGlass, -14,4.5, 0);
+mkBox(0.3,4,28, matGlass,  14,4.5, 0);
+
+// Ceiling grid (spectator view from above concept)
+for(let ix=-3;ix<=3;ix++){
+  const bar=new THREE.Mesh(new THREE.BoxGeometry(0.1,0.1,28),new THREE.MeshLambertMaterial({color:0x223366}));
+  bar.position.set(ix*2,8.6,0); scene.add(bar);
+}
+for(let iz=-3;iz<=3;iz++){
+  const bar=new THREE.Mesh(new THREE.BoxGeometry(28,0.1,0.1),new THREE.MeshLambertMaterial({color:0x223366}));
+  bar.position.set(0,8.6,iz*2); scene.add(bar);
+}
+
+// Corner accent pillars
+[[-13,-13],[-13,13],[13,-13],[13,13]].forEach(([px,pz])=>{
+  mkBox(0.8,9,0.8, new THREE.MeshLambertMaterial({color:0x2244aa}), px,4.5,pz);
+});
+
+// ─────────────────────────────────────────
+//  GAME TILES  (4x4 grid in centre)
+// ─────────────────────────────────────────
+const TILE_COUNT = 9;
+const tilePositions = [];
+{
+  const offsets = [
+    [-4,-4],[0,-4],[4,-4],
+    [-4, 0],[0, 0],[4, 0],
+    [-4,  4],[0, 4],[4, 4],
+  ];
+  offsets.forEach(([tx,tz])=>tilePositions.push({x:tx,z:tz}));
+}
+
+function buildTile(pos) {
+  // Use MeshStandardMaterial so emissive works — tiles glow on their own
+  const baseMat = new THREE.MeshStandardMaterial({
+    color: 0x1a1a2e, emissive: 0x000000, roughness:0.7, metalness:0.3
+  });
+  const mesh = new THREE.Mesh(new THREE.BoxGeometry(3,0.28,3), baseMat);
+  mesh.position.set(pos.x, 0.28, pos.z);
+  mesh.receiveShadow = true;
+  scene.add(mesh);
+
+  const edgeGeo = new THREE.EdgesGeometry(new THREE.BoxGeometry(3,0.28,3));
+  const edge = new THREE.LineSegments(edgeGeo, new THREE.LineBasicMaterial({color:0x4455aa}));
+  edge.position.copy(mesh.position);
+  scene.add(edge);
+
+  return { mesh, edge, isTarget:false, lit:false, pos };
+}
+
+// helper — set tile color AND its emissive glow together
+function setTileColor(tile, hex, emissiveHex) {
+  tile.mesh.material.color.setHex(hex);
+  tile.mesh.material.emissive.setHex(emissiveHex !== undefined ? emissiveHex : 0x000000);
+}
+
+tiles = tilePositions.map(buildTile);
+
+// ─────────────────────────────────────────
+//  PLAYER FIGURE (the human — YOU)
+// ─────────────────────────────────────────
+const PLAYER_COLORS = {
+  orange: new THREE.MeshLambertMaterial({color:0xff6633}),
+  blue:   new THREE.MeshLambertMaterial({color:0x2266ff}),
+  skin:   new THREE.MeshLambertMaterial({color:0xffcc99}),
+  legs:   new THREE.MeshLambertMaterial({color:0x334488}),
+};
+
+function makeCharacter(bodyColor, x, z) {
+  const g = new THREE.Group();
+  g.position.set(x, 0, z);
+  const body = new THREE.Mesh(new THREE.BoxGeometry(0.8,1.1,0.55), bodyColor);
+  body.position.y=1.35; body.castShadow=true; g.add(body);
+  const head = new THREE.Mesh(new THREE.BoxGeometry(0.65,0.65,0.65), PLAYER_COLORS.skin);
+  head.position.y=2.2; head.castShadow=true; g.add(head);
+  const ll = new THREE.Mesh(new THREE.BoxGeometry(0.33,0.95,0.38), PLAYER_COLORS.legs);
+  ll.position.set(-0.22,0.48,0); g.add(ll);
+  const rl = new THREE.Mesh(new THREE.BoxGeometry(0.33,0.95,0.38), PLAYER_COLORS.legs);
+  rl.position.set( 0.22,0.48,0); g.add(rl);
+  scene.add(g);
+  return { group:g, ll, rl, _t:Math.random()*10 };
+}
+
+// Characters are spawned each round based on who competes
+let charA = null, charB = null;
+const SPAWN_A = {x:-5, z:0};
+const SPAWN_B = {x: 5, z:0};
+
+// ─────────────────────────────────────────
+//  NAME LABELS (canvas sprites)
+// ─────────────────────────────────────────
+function makeLabel(name, color) {
+  const cv = document.createElement('canvas');
+  cv.width=256; cv.height=48;
+  const ctx=cv.getContext('2d');
+  ctx.font='bold 22px monospace';
+  ctx.textAlign='center'; ctx.textBaseline='middle';
+  const tw=ctx.measureText(name).width;
+  ctx.fillStyle='rgba(0,0,0,0.6)';
+  ctx.fillRect(128-tw/2-8,8,tw+16,32);
+  ctx.fillStyle=color;
+  ctx.fillText(name,128,24);
+  const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(cv),depthTest:false,transparent:true}));
+  sp.scale.set(2.4,0.45,1);
+  sp.position.y=3.1;
+  return sp;
+}
+
+// ─────────────────────────────────────────
+//  SPECTATOR STANDS (8 figures on the sides)
+// ─────────────────────────────────────────
+const specChars = [];
+const SPEC_POSITIONS = [
+  {x:-11,z:-8},{x:-11,z:-4},{x:-11,z:0},{x:-11,z:4},
+  {x: 11,z:-8},{x: 11,z:-4},{x: 11,z:0},{x: 11,z:4},
+];
+const SPEC_COLORS = [0xaa3322,0x226622,0x885522,0x2255aa,0x886622,0x553388,0x228888,0x887722];
+SPEC_POSITIONS.forEach((p,i)=>{
+  const mat = new THREE.MeshLambertMaterial({color:SPEC_COLORS[i]});
+  const ch  = makeCharacter(mat, p.x, p.z);
+  ch.group.rotation.y = p.x < 0 ? Math.PI/2 : -Math.PI/2;
+  specChars.push(ch);
+});
+
+// ─────────────────────────────────────────
+//  CAMERA ORBIT (auto cinematic)
+// ─────────────────────────────────────────
+let camAngle = 0;
+const CAM_R = 20, CAM_H = 14;
+
+// ─────────────────────────────────────────
+//  INPUT (arrow keys to move player tile)
+// ─────────────────────────────────────────
+const K = {};
+window.addEventListener('keydown', e=>{ K[e.code]=true; });
+window.addEventListener('keyup',   e=>{ K[e.code]=false; });
+
+// Current player position on tile grid (col, row) 0..2
+let playerGridCol = 1, playerGridRow = 1;
+
+function playerTileIndex() { return playerGridRow*3 + playerGridCol; }
+
+function movePlayer(dc, dr) {
+  const nc = playerGridCol + dc;
+  const nr = playerGridRow + dr;
+  if(nc<0||nc>2||nr<0||nr>2) return;
+  playerGridCol = nc;
+  playerGridRow = nr;
+  if(charA) {
+    const tp = tilePositions[playerTileIndex()];
+    charA.group.position.x = tp.x;
+    charA.group.position.z = tp.z;
+  }
+}
+
+let moveCooldown = 0;
+const MOVE_DELAY  = 0.18;
+
+// ─────────────────────────────────────────
+//  UI HELPERS
+// ─────────────────────────────────────────
+function setPhaseLabel(t){ document.getElementById('phase-label').textContent = t; }
+function setRoundLabel(r,total){ document.getElementById('round-label').textContent = `Round ${r} / ${total}`; }
+
+function setTimerBar(frac) {
+  const bar = document.getElementById('timer-bar');
+  bar.style.width = (Math.max(0,frac)*100)+'%';
+  bar.style.background = frac > 0.4 ? '#4dffb4' : frac > 0.15 ? '#ffdd44' : '#ff4455';
+  bar.style.boxShadow  = `0 0 8px ${frac > 0.4 ? '#4dffb4' : frac > 0.15 ? '#ffdd44' : '#ff4455'}`;
+}
+
+function flashTeleport(cb) {
+  const el = document.getElementById('tele-flash');
+  el.style.display='block'; el.style.opacity='1'; el.style.transition='none';
+  setTimeout(()=>{
+    el.style.transition='opacity 0.4s ease';
+    el.style.opacity='0';
+    setTimeout(()=>{ el.style.display='none'; if(cb)cb(); },420);
+  },120);
+}
+
+function showEffectBanner(msg) {
+  const b=document.getElementById('effect-banner');
+  document.getElementById('effect-text').textContent=msg;
+  b.classList.add('show');
+  setTimeout(()=>b.classList.remove('show'),4500);
+}
+
+function showCountdown(n, cb) {
+  const el=document.getElementById('countdown');
+  const num=document.getElementById('countdown-num');
+  el.style.display='flex';
+  let i=n;
+  function tick(){
+    if(i<=0){ el.style.display='none'; if(cb)cb(); return; }
+    num.textContent=i; num.style.animation='none';
+    void num.offsetWidth; // reflow
+    num.style.animation='pulse 1s ease-in-out forwards';
+    i--; setTimeout(tick,1000);
+  }
+  tick();
+}
+
+// ─────────────────────────────────────────
+//  VOTE WIDGET
+// ─────────────────────────────────────────
+let playerVotedThisRound = false;
+
+function buildSpecPanel() {
+  spectatorVotes = {};
+  spectators.forEach(name=>{ spectatorVotes[name]=null; });
+  playerVotedThisRound = false;
+
+  const youAreSpectator = spectators.includes(YOU);
+  const widget = document.getElementById('vote-widget');
+
+  if(youAreSpectator){
+    // set button labels to competitor names
+    document.getElementById('vote-btn-a').textContent = competitorA;
+    document.getElementById('vote-btn-b').textContent = competitorB;
+    document.getElementById('vote-btn-a').style.opacity='1';
+    document.getElementById('vote-btn-b').style.opacity='1';
+    document.getElementById('vote-confirm').style.display='none';
+    document.getElementById('vote-buttons').style.display='flex';
+    resetVoteButtons();
+    widget.style.display='block';
+  } else {
+    widget.style.display='none'; // you're competing — no vote panel
+  }
+
+  updateVoteTally();
+}
+
+function resetVoteButtons(){
+  const btnA=document.getElementById('vote-btn-a');
+  const btnB=document.getElementById('vote-btn-b');
+  btnA.style.background='rgba(255,136,68,0.08)';
+  btnA.style.borderColor='rgba(255,136,68,0.4)';
+  btnB.style.background='rgba(68,170,255,0.08)';
+  btnB.style.borderColor='rgba(68,170,255,0.4)';
+}
+
+function castPlayerVote(pick){
+  if(playerVotedThisRound) return;
+  playerVotedThisRound=true;
+  spectatorVotes[YOU]=pick;
+
+  // highlight chosen button
+  const btnA=document.getElementById('vote-btn-a');
+  const btnB=document.getElementById('vote-btn-b');
+  if(pick==='a'){
+    btnA.style.background='rgba(255,136,68,0.35)';
+    btnA.style.borderColor='#ff8844';
+    btnB.style.opacity='0.35';
+  } else {
+    btnB.style.background='rgba(68,170,255,0.35)';
+    btnB.style.borderColor='#44aaff';
+    btnA.style.opacity='0.35';
+  }
+  document.getElementById('vote-confirm').style.display='block';
+  updateVoteTally();
+}
+
+function castBotVote(name, pick){
+  spectatorVotes[name]=pick;
+  updateVoteTally();
+}
+
+function updateVoteTally(){
+  let a=0, b=0, total=0;
+  Object.values(spectatorVotes).forEach(v=>{ if(v==='a'){a++;total++;} else if(v==='b'){b++;total++;} });
+  document.getElementById('tally-a').textContent=a;
+  document.getElementById('tally-b').textContent=b;
+  const pctA = total>0 ? (a/total)*100 : 50;
+  const pctB = total>0 ? (b/total)*100 : 50;
+  document.getElementById('tally-bar-a').style.width=pctA+'%';
+  document.getElementById('tally-bar-b').style.width=pctB+'%';
+}
+
+let botVoteTimer = 0;
+function tickBotVotes(dt) {
+  if(roundPhase!=='play') return;
+  botVoteTimer+=dt;
+  if(botVoteTimer>1.8){
+    botVoteTimer=0;
+    // one spectator votes randomly if they haven't yet
+    const unvoted=spectators.filter(s=>spectatorVotes[s]===null && s!==YOU);
+    if(unvoted.length>0){
+      const who=unvoted[Math.floor(Math.random()*unvoted.length)];
+      castBotVote(who, Math.random()<0.5?'a':'b');
+    }
+  }
+}
+
+// ─────────────────────────────────────────
+//  TILE FLASH MINIGAME LOGIC
+// ─────────────────────────────────────────
+const COLOR_IDLE    = 0x111128;
+const COLOR_FLASH   = 0x8844ff;   // bright purple cycling flash — easy to see
+const COLOR_TARGET  = 0x00ff88;   // bright green lock
+const COLOR_FREEZE  = 0xffffff;   // white freeze flash
+const COLOR_PLAYER  = 0xff6633;
+const COLOR_BOT     = 0x2277ff;
+
+let flashCycleTimer = 0;
+let revealDone      = false;
+let gameResolved    = false;
+
+function resetTileColors() {
+  tiles.forEach(t=>{
+    setTileColor(t, COLOR_IDLE, 0x000000);
+    t.edge.material.color.setHex(0x4455aa);
+    t.isTarget=false; t.lit=false;
+  });
+}
+
+function pickTargetTile() {
+  targetTile = tiles[Math.floor(Math.random()*tiles.length)];
+  targetTile.isTarget=true;
+}
+
+function startMinigame() {
+  flashPhase      = 1;
+  flashCycleTimer = 0;
+  revealDone      = false;
+  gameResolved    = false;
+  playerTile      = null;
+
+  // reset player to centre tile
+  playerGridCol=1; playerGridRow=1;
+  if(charA){
+    charA.group.position.x=0;
+    charA.group.position.z=0;
+  }
+  // reset bot position
+  if(charB){
+    charB.group.position.x=tilePositions[Math.floor(Math.random()*TILE_COUNT)].x;
+    charB.group.position.z=tilePositions[Math.floor(Math.random()*TILE_COUNT)].z;
+  }
+
+  resetTileColors();
+  pickTargetTile();
+  hideBigPhase();
+  setPhaseLabel('Watch the tiles...');
+}
+
+let flashLitIndex = 0;
+
+function showBigPhase(text, color) {
+  const el = document.getElementById('big-phase');
+  el.textContent = text;
+  el.style.color = color || '#ffffff';
+  el.style.textShadow = `0 0 40px ${color||'#ffffff'}`;
+  el.style.display = 'block';
+}
+function hideBigPhase() {
+  document.getElementById('big-phase').style.display = 'none';
+}
+
+function tickMinigame(dt) {
+  if(!minigameActive || gameResolved) return;
+
+  if(flashPhase===1)      setTimerBar(1 - flashCycleTimer/FLASH_CYCLE);
+  else if(flashPhase===2) setTimerBar(1);
+  else if(flashPhase===3) setTimerBar(1 - flashCycleTimer/REACT_TIME);
+
+  // ── PHASE 1: tiles cycle slowly, speeding up ──
+  if(flashPhase===1) {
+    flashCycleTimer+=dt;
+
+    // starts slow (one tile per ~0.6s), speeds up to one per ~0.1s
+    const progress = flashCycleTimer/FLASH_CYCLE;
+    const interval = 600 - progress*500; // ms per tile switch, 600→100
+    flashLitIndex = Math.floor(Date.now()/interval) % TILE_COUNT;
+
+    tiles.forEach((t,i)=>{
+      if(i===flashLitIndex){
+        setTileColor(t, COLOR_FLASH, 0x5522aa); // purple glow
+        t.edge.material.color.setHex(0xcc88ff);
+      } else {
+        setTileColor(t, COLOR_IDLE, 0x000000);
+        t.edge.material.color.setHex(0x4455aa);
+      }
+    });
+
+    // countdown text so player knows time is running out
+    const remaining = Math.ceil(FLASH_CYCLE - flashCycleTimer);
+    setPhaseLabel('WATCH THE TILES...');
+    showBigPhase('WATCH THE TILES', '#8844ff');
+
+    if(flashCycleTimer>=FLASH_CYCLE){
+      flashPhase=2;
+      flashCycleTimer=0;
+      // freeze: all tiles dark, show a dramatic pause
+      resetTileColors();
+      setPhaseLabel('...');
+      showBigPhase('!', '#ffffff');
+    }
+
+  // ── PHASE 2: freeze pause — tiles go dark, build tension ──
+  } else if(flashPhase===2) {
+    flashCycleTimer+=dt;
+
+    // flash all tiles white briefly then dark
+    const t2 = flashCycleTimer/FREEZE_TIME;
+    if(t2 < 0.3) {
+      // brief white flash across all tiles
+      const whiteFrac = 1 - (t2/0.3);
+      tiles.forEach(t=>t.mesh.material.color.setHex(lerpColor(COLOR_IDLE, 0x4444aa, whiteFrac)));
+    } else {
+      tiles.forEach(t=>t.mesh.material.color.setHex(COLOR_IDLE));
+    }
+
+    if(flashCycleTimer>=FREEZE_TIME){
+      flashPhase=3;
+      flashCycleTimer=0;
+      revealTarget();
+    }
+
+  // ── PHASE 3: target revealed — race to it ──
+  } else if(flashPhase===3) {
+    flashCycleTimer+=dt;
+
+    // pulse target tile bright green with emissive
+    const pulse=(Math.sin(Date.now()*0.005)+1)*0.5;
+    setTileColor(targetTile, lerpColor(0x009955, COLOR_TARGET, pulse), lerpColor(0x003322, 0x00aa55, pulse));
+    targetTile.edge.material.color.setHex(0x00ff88);
+
+    const timeLeft = REACT_TIME - flashCycleTimer;
+    setPhaseLabel('STEP ON THE TARGET!');
+
+    // Big text counts down the last 3 seconds
+    if(timeLeft <= 3) {
+      showBigPhase(timeLeft > 0 ? Math.ceil(timeLeft).toString() : 'GO!', '#ff4455');
+    } else {
+      showBigPhase('RUN!', '#00ff88');
+    }
+
+    // bot AI — reacts after a delay, then slowly moves to target
+    botMoveCooldown-=dt;
+    if(botMoveCooldown<=0 && charB){
+      botMoveCooldown = 0.5 + Math.random()*0.3;
+      charB.group.position.x += (targetTile.pos.x - charB.group.position.x)*0.4;
+      charB.group.position.z += (targetTile.pos.z - charB.group.position.z)*0.4;
+    }
+
+    // player input
+    moveCooldown-=dt;
+    if(moveCooldown<=0){
+      if(K.ArrowLeft||K.KeyA)  { movePlayer(-1,0); moveCooldown=MOVE_DELAY; }
+      if(K.ArrowRight||K.KeyD) { movePlayer( 1,0); moveCooldown=MOVE_DELAY; }
+      if(K.ArrowUp||K.KeyW)    { movePlayer(0,-1); moveCooldown=MOVE_DELAY; }
+      if(K.ArrowDown||K.KeyS)  { movePlayer(0, 1); moveCooldown=MOVE_DELAY; }
+    }
+
+    // colour non-target tiles
+    tiles.forEach(t=>{
+      if(t.isTarget) return;
+      setTileColor(t, COLOR_IDLE, 0x000000);
+      t.edge.material.color.setHex(0x4455aa);
+    });
+    // player tile highlight — orange glow
+    const pti = playerTileIndex();
+    if(!tiles[pti].isTarget){
+      setTileColor(tiles[pti], COLOR_PLAYER, 0x882200);
+      tiles[pti].edge.material.color.setHex(0xff8844);
+    }
+    // bot tile highlight — blue glow
+    const btile = nearestTile(charB ? charB.group.position : tilePositions[4]);
+    if(btile && !btile.isTarget){
+      setTileColor(btile, COLOR_BOT, 0x001188);
+      btile.edge.material.color.setHex(0x4499ff);
+    }
+
+    // win checks
+    if(tiles[pti].isTarget){
+      hideBigPhase();
+      resolveMinigame(competitorA);
+    }
+    if(charB){
+      if(distToTile(charB.group.position, targetTile) < 1.0){
+        hideBigPhase();
+        resolveMinigame(competitorB);
+      }
+    }
+    if(flashCycleTimer >= REACT_TIME){
+      hideBigPhase();
+      resolveMinigame(Math.random()<0.5?competitorA:competitorB);
+    }
+  }
+}
+
+function revealTarget(){
+  resetTileColors();
+  setTileColor(targetTile, COLOR_TARGET, 0x00aa55);
+  targetTile.edge.material.color.setHex(0x00ff88);
+  setPhaseLabel('TARGET REVEALED — GO!');
+  showBigPhase('RUN!', '#00ff88');
+  botMoveCooldown = 1.2 + Math.random()*0.8; // bot takes 1-2s to react after reveal
+}
+
+function nearestTile(pos){
+  let best=null, bd=Infinity;
+  tiles.forEach(t=>{
+    const d=Math.hypot(pos.x-t.pos.x, pos.z-t.pos.z);
+    if(d<bd){ bd=d; best=t; }
+  });
+  return best;
+}
+function distToTile(pos, tile){
+  return Math.hypot(pos.x-tile.pos.x, pos.z-tile.pos.z);
+}
+
+function lerpColor(a,b,t){
+  const ar=(a>>16)&255, ag=(a>>8)&255, ab=a&255;
+  const br=(b>>16)&255, bg=(b>>8)&255, bb=b&255;
+  return (Math.round(ar+(br-ar)*t)<<16)|(Math.round(ag+(bg-ag)*t)<<8)|Math.round(ab+(bb-ab)*t);
+}
+
+function resolveMinigame(winner) {
+  if(gameResolved) return;
+  gameResolved=true;
+  minigameActive=false;
+  winnerName=winner;
+
+  resetTileColors();
+  targetTile.mesh.material.color.setHex(0x00ff88);
+
+  document.getElementById('result-a').className='comp-result '+(winner===competitorA?'win':'loss');
+  document.getElementById('result-a').textContent=winner===competitorA?'✓ WIN':'✗ LOSS';
+  document.getElementById('result-b').className='comp-result '+(winner===competitorB?'win':'loss');
+  document.getElementById('result-b').textContent=winner===competitorB?'✓ WIN':'✗ LOSS';
+
+  setTimeout(()=>showRoundResult(winner), 900);
+}
+
+// ─────────────────────────────────────────
+//  ROUND FLOW
+// ─────────────────────────────────────────
+
+// Pre-generate matchups. Odd player out gets a bye (skips the challenge entirely).
+let matchBracket = []; // array of { a, b } — one entry per round
+let byePlayer    = null; // player who skips this challenge (odd one out)
+const roundLosers = []; // accumulate loser names → debuffs sent back to map
+
+function generateBracket() {
+  const shuffled = [...ALL_PLAYERS].sort(()=>Math.random()-0.5);
+  // Always pick exactly 2 players — the rest are spectators
+  matchBracket = [{ a: shuffled[0], b: shuffled[1] }];
+  byePlayer = null; // no bye needed — everyone else just spectates
+}
+
+function buildSchedulePanel() {
+  const list = document.getElementById('schedule-list');
+  list.innerHTML='';
+  matchBracket.forEach((m,i)=>{
+    const rNum = i+1;
+    const row = document.createElement('div');
+    const isCurrent = rNum === currentRound;
+    const isPast    = rNum < currentRound;
+    row.id = `sched-row-${rNum}`;
+    row.style.cssText=`
+      display:flex; align-items:center; gap:6px; padding:7px 14px;
+      border-bottom:1px solid rgba(255,255,255,0.04);
+      opacity:${isPast?'0.4':'1'};
+      background:${isCurrent?'rgba(255,255,255,0.06)':'transparent'};
+    `;
+    row.innerHTML=`
+      <span style="font:700 9px monospace;color:${isCurrent?'#ffdd44':'#555'};min-width:20px;">R${rNum}</span>
+      <span style="font:700 11px monospace;color:${isCurrent?'#ff8844':'#aaa'};flex:1">${m.a}</span>
+      <span style="font:9px monospace;color:#555">vs</span>
+      <span style="font:700 11px monospace;color:${isCurrent?'#44aaff':'#aaa'};flex:1;text-align:right">${m.b}</span>
+    `;
+    list.appendChild(row);
+  });
+}
+
+function refreshScheduleRow(rNum, winnerName) {
+  const row = document.getElementById(`sched-row-${rNum}`);
+  if(!row) return;
+  const m = matchBracket[rNum-1];
+  row.style.opacity='0.45';
+  row.style.background='transparent';
+  const winColor = winnerName===m.a ? '#ff8844' : '#44aaff';
+  row.innerHTML=`
+    <span style="font:700 9px monospace;color:#444;min-width:20px;">R${rNum}</span>
+    <span style="font:${winnerName===m.a?'700':'400'} 11px monospace;color:${winnerName===m.a?winColor:'#555'};flex:1">${m.a}${winnerName===m.a?' ✓':''}</span>
+    <span style="font:9px monospace;color:#444">vs</span>
+    <span style="font:${winnerName===m.b?'700':'400'} 11px monospace;color:${winnerName===m.b?winColor:'#555'};flex:1;text-align:right">${winnerName===m.b?' ✓':''} ${m.b}</span>
+  `;
+}
+
+function highlightScheduleRow(rNum) {
+  // remove highlight from all, add to current
+  matchBracket.forEach((_,i)=>{
+    const r = document.getElementById(`sched-row-${i+1}`);
+    if(!r) return;
+    const isCur  = (i+1)===rNum;
+    const isPast = (i+1)<rNum;
+    r.style.background = isCur ? 'rgba(255,255,255,0.06)' : 'transparent';
+    r.style.opacity    = isPast ? '0.4' : '1';
+  });
+}
+
+function selectCompetitors() {
+  const m = matchBracket[currentRound-1];
+  competitorA = m.a;
+  competitorB = m.b;
+  spectators  = ALL_PLAYERS.filter(p=>p!==competitorA && p!==competitorB);
+
+  // assign stakes
+  const sIdx = Math.floor(Math.random()*STAKES.length);
+  stakeA = STAKES[sIdx];
+  stakeB = STAKES[(sIdx + 1) % STAKES.length];
+
+  document.getElementById('name-a').textContent  = competitorA;
+  document.getElementById('stake-a').textContent = 'If wins: '+stakeA;
+  document.getElementById('name-b').textContent  = competitorB;
+  document.getElementById('stake-b').textContent = 'If wins: '+stakeB;
+  document.getElementById('result-a').className='comp-result';
+  document.getElementById('result-b').className='comp-result';
+}
+
+function spawnChars() {
+  // remove old
+  if(charA){ scene.remove(charA.group); charA=null; }
+  if(charB){ scene.remove(charB.group); charB=null; }
+
+  charA = makeCharacter(PLAYER_COLORS.orange, SPAWN_A.x, SPAWN_A.z);
+  charA.group.add(makeLabel(competitorA, '#ff8844'));
+
+  charB = makeCharacter(PLAYER_COLORS.blue,   SPAWN_B.x, SPAWN_B.z);
+  charB.group.add(makeLabel(competitorB, '#44aaff'));
+}
+
+function startRound() {
+  currentRound++;
+  setRoundLabel(currentRound, MAX_ROUNDS);
+  selectCompetitors();
+  buildSchedulePanel();
+  highlightScheduleRow(currentRound);
+  buildSpecPanel();
+  spawnChars();
+  roundPhase='announce';
+  setPhaseLabel('Get ready...');
+
+  // Go straight into countdown — no announce overlay
+  showCountdown(3, ()=>{
+    roundPhase='play';
+    minigameActive=true;
+    startMinigame();
+  });
+}
+
+function showRoundResult(winner) {
+  roundPhase='result';
+  refreshScheduleRow(currentRound, winner);
+
+  // track loser for debuff
+  const loser = winner===competitorA ? competitorB : competitorA;
+  const eff   = winner===competitorA ? stakeA : stakeB;
+  roundLosers.push({ player: loser, debuff: eff });
+
+  // hide vote buttons
+  document.getElementById('vote-buttons').style.display='none';
+  setTimeout(()=>{ document.getElementById('vote-widget').style.display='none'; }, 600);
+
+  // tally spectator accuracy
+  const winnerSide = winner===competitorA?'a':'b';
+  const voterResults=[];
+  spectators.forEach(name=>{
+    const v=spectatorVotes[name];
+    if(v!==null){
+      const right=(v===winnerSide);
+      voterResults.push({name, correct:right});
+    }
+  });
+
+  const effectText = `Debuff for ${loser}: ${eff}`;
+  const vrHtml = voterResults.map(v=>
+    `<span style="color:${v.correct?'#4dffb4':'#ff4455'}">${v.name}: ${v.correct?'✓ correct':'✗ wrong'}</span>`
+  ).join('&nbsp;&nbsp;');
+
+  const splash = document.getElementById('result-splash');
+  const title  = document.getElementById('result-title');
+  title.textContent = winner+' WINS';
+  title.className   = winner===competitorA?'orange':'blue';
+  document.getElementById('result-effect').textContent = effectText;
+  document.getElementById('result-voter-results').innerHTML = voterResults.length
+    ? 'Spectator predictions:<br>'+vrHtml : '';
+  splash.classList.add('show');
+
+  const cdEl = document.getElementById('result-countdown');
+  let cdSecs = 6;
+  cdEl.textContent = `Continuing in ${cdSecs}...`;
+  const cdInterval = setInterval(()=>{
+    cdSecs--;
+    if(cdSecs <= 0){
+      clearInterval(cdInterval);
+      splash.classList.remove('show');
+      showEffectBanner(eff);
+      if(currentRound < MAX_ROUNDS){
+        setTimeout(startRound, 2200);
+      } else {
+        // All rounds done — save debuffs back into mapState and return to map
+        setTimeout(returnToMap, 2200);
+      }
+    } else {
+      cdEl.textContent = `Continuing in ${cdSecs}...`;
+    }
+  }, 1000);
+}
+
+function returnToMap() {
+  setPhaseLabel('Returning to map...');
+  // Patch debuffs into the saved mapState
+  try {
+    const saved = localStorage.getItem('mapState');
+    if (saved) {
+      const s = JSON.parse(saved);
+      s.debuffs = roundLosers.map(r => `${r.player}: ${r.debuff}`);
+      localStorage.setItem('mapState', JSON.stringify(s));
+    }
+  } catch(e) {}
+
+  // Flash out then redirect
+  const flash = document.getElementById('tele-flash');
+  flash.style.display='block';
+  flash.style.opacity='1';
+  flash.style.transition='none';
+  setTimeout(()=>{
+    flash.style.transition='opacity 0.5s ease';
+    flash.style.opacity='0';
+    setTimeout(()=>{ window.location.href='map.html'; }, 600);
+  }, 400);
+}
+
+// ─────────────────────────────────────────
+//  GAME LOOP
+// ─────────────────────────────────────────
+const clock = new THREE.Clock();
+
+function animate(){
+  requestAnimationFrame(animate);
+  const dt = Math.min(clock.getDelta(), 0.05);
+
+  // camera orbit
+  camAngle += dt*0.18;
+  camera.position.x = Math.sin(camAngle)*CAM_R;
+  camera.position.z = Math.cos(camAngle)*CAM_R;
+  camera.position.y = CAM_H + Math.sin(camAngle*0.4)*2;
+  camera.lookAt(0,1.5,0);
+
+  // tick game
+  tickBotVotes(dt);
+  tickMinigame(dt);
+
+  // animate characters
+  [charA,charB].forEach((ch,ci)=>{
+    if(!ch) return;
+    ch._t+=dt*4;
+    ch.ll.rotation.x= Math.sin(ch._t)*0.4;
+    ch.rl.rotation.x=-Math.sin(ch._t)*0.4;
+  });
+  specChars.forEach(ch=>{
+    ch._t+=dt*1.2;
+    ch.ll.rotation.x=Math.sin(ch._t)*0.2;
+    ch.rl.rotation.x=-Math.sin(ch._t)*0.2;
+  });
+
+  // arena rim lights pulse
+  const p=(Math.sin(Date.now()*0.002)+1)*0.5;
+  rimL.intensity=0.3+p*0.5;
+  rimR.intensity=0.3+(1-p)*0.5;
+
+  renderer.render(scene,camera);
+}
+
+// ─────────────────────────────────────────
+//  BOOT
+// ─────────────────────────────────────────
+animate();
+generateBracket();
+
+// Need at least 2 players to run a match
+if(ALL_PLAYERS.length < 2) {
+  flashTeleport(()=>{ setTimeout(returnToMap, 1200); });
+} else {
+  flashTeleport(()=>{ setTimeout(startRound, 800); });
+}
+
+})();
+</script>
+</body>
+</html>
