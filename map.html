@@ -1256,7 +1256,7 @@ function updateCam(){
 const K={};
 window.addEventListener('keydown',e=>{
   // No-sprint stake: block Shift when active
-  if((e.code==='ShiftLeft'||e.code==='ShiftRight') && stakes.noSprint) return;
+  if((e.code==='ShiftLeft'||e.code==='ShiftRight') && typeof stakes !== 'undefined' && stakes.noSprint) return;
   K[e.code]=true; if(e.code!=='F5'&&e.code!=='F12') e.preventDefault();
 });
 window.addEventListener('keyup',  e=>{ K[e.code]=false; });
@@ -1716,9 +1716,11 @@ let challengePending = false;
 // ── World stakes — active for all players ──
 const activeWorldStakes = [];
 
-// Per-player lives — 7 each to start
+// Per-player lives — 7 each to start; each life = 50 HP
 const MAP_MAX_LIVES = 7;
+const HP_PER_LIFE   = 50;
 const mapPlayerLives = { 'You': MAP_MAX_LIVES };
+let   playerHP = HP_PER_LIFE; // current HP within the active life
 
 // ── Player HP panel — sits left of item hotbar inside bottomHUD ──
 const playerHPEl = document.createElement('div');
@@ -1734,9 +1736,10 @@ bottomHUD.insertBefore(playerHPEl, bottomHUD.firstChild);
 
 function updatePlayerHPPanel() {
   const lives = mapPlayerLives['You'] ?? MAP_MAX_LIVES;
-  const pct = Math.round((lives / MAP_MAX_LIVES) * 100);
-  const barColor = pct > 50 ? '#ff3355' : pct > 25 ? '#ff6622' : '#ff1133';
-  const glowColor = pct > 50 ? 'rgba(255,51,85,0.55)' : pct > 25 ? 'rgba(255,102,34,0.55)' : 'rgba(255,17,51,0.7)';
+  const hp    = Math.max(0, Math.min(HP_PER_LIFE, playerHP));
+  const hpPct = Math.round((hp / HP_PER_LIFE) * 100);
+  const barColor  = hpPct > 50 ? '#ff3355' : hpPct > 25 ? '#ff6622' : '#ff1133';
+  const glowColor = hpPct > 50 ? 'rgba(255,51,85,0.55)' : hpPct > 25 ? 'rgba(255,102,34,0.55)' : 'rgba(255,17,51,0.7)';
   const hearts = Array.from({length: MAP_MAX_LIVES}, (_, i) =>
     `<span style="font-size:13px;line-height:1;
       filter:${i < lives ? 'none' : 'grayscale(1) opacity(0.18)'};
@@ -1744,18 +1747,19 @@ function updatePlayerHPPanel() {
       transition:filter 0.2s;">${i < lives ? '❤️' : '🖤'}</span>`
   ).join('');
   playerHPEl.innerHTML = `
-    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px">
       <div style="color:rgba(255,255,255,0.35);font-size:9px;letter-spacing:0.18em;text-transform:uppercase">Health</div>
-      <div style="color:${barColor};font-size:12px;font-weight:800;letter-spacing:0.02em;text-shadow:0 0 8px ${glowColor}">${lives}<span style="color:rgba(255,255,255,0.22);font-size:9px;font-weight:400"> / ${MAP_MAX_LIVES}</span></div>
+      <div style="color:${barColor};font-size:12px;font-weight:800;letter-spacing:0.02em;text-shadow:0 0 8px ${glowColor}">${hp}<span style="color:rgba(255,255,255,0.22);font-size:9px;font-weight:400"> / ${HP_PER_LIFE}</span></div>
     </div>
-    <div style="background:rgba(255,255,255,0.07);border-radius:6px;height:7px;overflow:hidden;margin-bottom:10px;position:relative">
-      <div style="height:100%;width:${pct}%;
+    <div style="background:rgba(255,255,255,0.07);border-radius:6px;height:7px;overflow:hidden;margin-bottom:8px;position:relative">
+      <div style="height:100%;width:${hpPct}%;
         background:linear-gradient(90deg,${barColor}cc,${barColor});
         border-radius:6px;
         box-shadow:0 0 10px ${glowColor};
-        transition:width 0.4s cubic-bezier(.4,0,.2,1),background 0.3s;"></div>
+        transition:width 0.35s cubic-bezier(.4,0,.2,1),background 0.3s;"></div>
     </div>
-    <div style="display:flex;align-items:center;gap:1px">${hearts}</div>
+    <div style="display:flex;align-items:center;gap:1px;margin-bottom:4px">${hearts}</div>
+    <div style="color:rgba(255,255,255,0.28);font-size:8px;letter-spacing:0.1em">${lives} / ${MAP_MAX_LIVES} lives</div>
   `;
 }
 
@@ -1850,8 +1854,8 @@ function activateWorldStake(stakeText) {
     stakes.stillTeleportActive = true;
     _stillInitialized = false;
   }
-  if (text.includes('locked out') || text.includes('houses')) {
-    stakes.houseLockout = true;
+  if (text.includes('houses can be damaged') || text.includes('buildings can be destroyed') || text.includes('house damage')) {
+    stakes.houseDamageable = true;
   }
   if (text.includes('blindfolded')) {
     stakes.blindfoldActive = true;
@@ -2296,6 +2300,7 @@ btnLeaveHouse.onmouseenter = () => { btnLeaveHouse.style.background='rgba(0,60,4
 btnLeaveHouse.onmouseleave = () => { btnLeaveHouse.style.background='rgba(0,10,40,0.88)'; btnLeaveHouse.style.color='#4dffb4'; };
 btnLeaveHouse.onclick = () => exitInterior();
 interiorHUD.appendChild(btnLeaveHouse);
+// houseHPBarWrap appended below after it is declared (house HP system block)
 
 // ── LOOK OUTSIDE PANEL ──
 const lookPanel = document.createElement('div');
@@ -2372,7 +2377,7 @@ btnLookOutside.onclick = () => {
 };
 
 function enterInterior(zoneId, doorX, doorZ) {
-  if (stakes.houseLockout) { showWarn('🔒 HOUSES LOCKED!', 2); return; }
+  if (destroyedHouses.has(zoneId)) { showWarn('🏚️ BUILDING DESTROYED!', 2); return; }
   if (interiorCooldown > 0) return;
   if (insideInterior) return;
 
@@ -2400,6 +2405,8 @@ function enterInterior(zoneId, doorX, doorZ) {
     pitch = 0.3;
     interiorHUD.style.display = 'flex';
     updateInteriorUI(true);
+    houseHPBarWrap.style.display = stakes.houseDamageable ? 'flex' : 'none';
+    updateHouseHPBar(zoneId);
     fadeTo(0, () => {});
   });
 }
@@ -2412,6 +2419,7 @@ function exitInterior() {
     insideInterior = false;
     currentInteriorId = -1;
     interiorCooldown = 2.0;
+    houseHPBarWrap.style.display = 'none';
     player.position.copy(exteriorPos);
     // push player outward from the door face, well clear of the building collider
     const _pushDist = 5.5;
@@ -2429,6 +2437,131 @@ function exitInterior() {
     fadeTo(0, () => {});
   });
 }
+
+// ══════ HOUSE HP SYSTEM ══════
+const HOUSE_MAX_HP = 200;
+const houseHP = {};          // zoneId → current HP
+const destroyedHouses = new Set(); // zoneIds that are rubble
+const houseRubbleMeshes = {}; // zoneId → array of THREE.Mesh rubble pieces
+
+// HP bar element shown inside the interior HUD when houseDamageable is on
+const houseHPBarWrap = document.createElement('div');
+houseHPBarWrap.style.cssText = `
+  display:none; align-items:center; gap:6px;
+  background:rgba(8,8,14,0.82); border:1px solid rgba(255,80,40,0.35);
+  border-radius:8px; padding:5px 10px;
+  font:700 9px monospace; color:rgba(255,255,255,0.55); letter-spacing:0.12em;
+  pointer-events:none; min-width:110px;
+`;
+houseHPBarWrap.innerHTML = `
+  <span>🏠</span>
+  <div style="flex:1">
+    <div style="display:flex;justify-content:space-between;margin-bottom:3px">
+      <span style="text-transform:uppercase;letter-spacing:0.15em">House</span>
+      <span id="houseHPNum" style="color:#ff8844;font-weight:800">200 / 200</span>
+    </div>
+    <div style="background:rgba(255,255,255,0.08);border-radius:4px;height:5px;overflow:hidden">
+      <div id="houseHPBar" style="height:100%;width:100%;background:linear-gradient(90deg,#ff4422,#ff8844);border-radius:4px;transition:width 0.3s,background 0.3s"></div>
+    </div>
+  </div>
+`;
+
+function updateHouseHPBar(zoneId) {
+  if (!stakes.houseDamageable || !insideInterior || zoneId !== currentInteriorId) return;
+  const hp  = houseHP[zoneId] ?? HOUSE_MAX_HP;
+  const pct = Math.max(0, Math.round((hp / HOUSE_MAX_HP) * 100));
+  const col = pct > 50 ? '#44dd88' : pct > 25 ? '#ffaa22' : '#ff3322';
+  const numEl = document.getElementById('houseHPNum');
+  const barEl = document.getElementById('houseHPBar');
+  if (numEl) numEl.textContent = `${hp} / ${HOUSE_MAX_HP}`;
+  if (barEl) { barEl.style.width = pct + '%'; barEl.style.background = `linear-gradient(90deg,${col}aa,${col})`; }
+  houseHPBarWrap.style.display = stakes.houseDamageable && insideInterior ? 'flex' : 'none';
+}
+
+function getHouseHP(zoneId) {
+  if (houseHP[zoneId] === undefined) houseHP[zoneId] = HOUSE_MAX_HP;
+  return houseHP[zoneId];
+}
+
+// Spawn rubble at the door zone position of a building
+function spawnHouseRubble(zoneId) {
+  if (houseRubbleMeshes[zoneId]) return; // already rubbled
+  const zone = doorEntryZones.find(z => z.id === zoneId);
+  if (!zone) return;
+  const cx = zone.bx, cz = zone.bz;
+  const rubbleMat = new THREE.MeshLambertMaterial({ color: 0x776655 });
+  const darkMat   = new THREE.MeshLambertMaterial({ color: 0x443322 });
+  const pieces = [];
+  const addRubble = (w, h, d, mat, ox, oy, oz, ry) => {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+    m.position.set(cx + ox, oy, cz + oz);
+    if (ry) m.rotation.y = ry;
+    m.castShadow = true; m.receiveShadow = true;
+    scene.add(m);
+    pieces.push(m);
+  };
+  // Collapsed wall chunks
+  addRubble(zone.bw * 0.8, 0.6, 1.2, rubbleMat,  0,        0.3,  zone.bd * 0.4,  0.3);
+  addRubble(1.4,            0.4, zone.bd * 0.7, rubbleMat, -zone.bw * 0.3, 0.2,  0,      0.1);
+  addRubble(1.4,            0.4, zone.bd * 0.7, darkMat,    zone.bw * 0.3, 0.2,  0,     -0.1);
+  addRubble(zone.bw * 0.6, 0.3, 0.8, darkMat,    0,        0.15, -zone.bd * 0.35, 0.15);
+  // Rubble scatter chunks
+  for (let i = 0; i < 6; i++) {
+    const rx = (Math.random() - 0.5) * zone.bw;
+    const rz = (Math.random() - 0.5) * zone.bd;
+    const rs = 0.3 + Math.random() * 0.7;
+    addRubble(rs, rs * 0.5, rs, Math.random() > 0.5 ? rubbleMat : darkMat, rx, rs * 0.25, rz, Math.random() * Math.PI);
+  }
+  // Dust/smoke effect (fades via setInterval)
+  const dustMat = new THREE.MeshBasicMaterial({ color: 0xaaaaaa, transparent: true, opacity: 0.5, side: THREE.DoubleSide });
+  const dustMesh = new THREE.Mesh(new THREE.CircleGeometry(zone.bw * 0.55, 16), dustMat);
+  dustMesh.rotation.x = -Math.PI / 2;
+  dustMesh.position.set(cx, 0.5, cz);
+  scene.add(dustMesh);
+  pieces.push(dustMesh);
+  let dustLife = 3.0;
+  const dustFade = setInterval(() => {
+    dustLife -= 0.1;
+    dustMat.opacity = Math.max(0, dustLife / 3.0) * 0.5;
+    if (dustLife <= 0) { scene.remove(dustMesh); clearInterval(dustFade); }
+  }, 100);
+
+  houseRubbleMeshes[zoneId] = pieces;
+}
+
+// Deal damage to a house; destroys it if HP reaches 0
+function damageHouse(zoneId, amount) {
+  if (!stakes.houseDamageable) return;
+  if (destroyedHouses.has(zoneId)) return;
+  if (houseHP[zoneId] === undefined) houseHP[zoneId] = HOUSE_MAX_HP;
+  houseHP[zoneId] = Math.max(0, houseHP[zoneId] - amount);
+  updateHouseHPBar(zoneId);
+
+  if (houseHP[zoneId] <= 0) {
+    destroyedHouses.add(zoneId);
+    spawnHouseRubble(zoneId);
+    // Kick player out if they're inside
+    if (insideInterior && currentInteriorId === zoneId) {
+      showWarn('🏚️ BUILDING COLLAPSED!', 3);
+      exitInterior();
+    }
+  }
+}
+
+// Find which building (zone id) a world point is inside, checking door zone bounds
+function findBuildingAtPoint(wx, wz) {
+  for (const zone of doorEntryZones) {
+    const hw = zone.bw / 2 + 2, hd = zone.bd / 2 + 2;
+    if (wx >= zone.bx - hw && wx <= zone.bx + hw &&
+        wz >= zone.bz - hd && wz <= zone.bz + hd) {
+      return zone.id;
+    }
+  }
+  return -1;
+}
+
+// Now safe to append — houseHPBarWrap is declared above
+interiorHUD.appendChild(houseHPBarWrap);
 
 function updateInteriorUI(inside) {
   const ui = document.getElementById('ui');
@@ -2508,8 +2641,8 @@ const stakes = {
   stillTimer:          0,
   stillTeleportTime:   12,
   lastPos:             new THREE.Vector3(),
-  houseLockout:      false,  // players locked out of all houses
   alienInvasion:     false,  // atmosphere + extra monsters
+  houseDamageable:   false,  // houses have HP and can be destroyed
 };
 
 // ── Player status ──
@@ -2744,7 +2877,9 @@ function tickMonsters(dt) {
     else if (Math.random() < 0.25) createMonster();
   }
 
-  const spdMult = stakes.monstersFast ? 1.7 : 1.0;
+  // Alien invasion monsters are slower — they're numerous, not fast
+  const baseSpdMult = stakes.alienInvasion ? 0.7 : 1.0;
+  const spdMult = stakes.monstersFast ? 1.7 * baseSpdMult : baseSpdMult;
   const aggroRange = stakes.monstersFrequent ? MONSTER_AGGRO_RANGE * 1.5 : MONSTER_AGGRO_RANGE;
 
   for (let i = monsters.length - 1; i >= 0; i--) {
@@ -2756,7 +2891,8 @@ function tickMonsters(dt) {
     const dist = Math.hypot(dx, dz);
 
     if (dist < aggroRange && !insideInterior) {
-      const spd = MONSTER_SPEED * spdMult * (dist < 10 ? 1.4 : 1.0);
+      // Removed close-range speed burst — already fast enough at base speed
+      const spd = MONSTER_SPEED * spdMult;
       const nx = dx / dist, nz = dz / dist;
       m.x += nx * spd * dt;
       m.z += nz * spd * dt;
@@ -2774,6 +2910,21 @@ function tickMonsters(dt) {
     if (dist < MONSTER_DAMAGE_RANGE && m.attackCooldown <= 0 && !insideInterior) {
       m.attackCooldown = stakes.monstersFrequent ? 1.4 : 2.2;
       takeDamage('monster');
+    }
+
+    // When player is inside a house, monsters close to that building pound the walls
+    if (stakes.houseDamageable && insideInterior) {
+      const targetZone = doorEntryZones.find(z => z.id === currentInteriorId);
+      if (targetZone) {
+        const hw = targetZone.bw / 2 + 3, hd = targetZone.bd / 2 + 3;
+        const nearBuilding = m.x >= targetZone.bx - hw && m.x <= targetZone.bx + hw &&
+                             m.z >= targetZone.bz - hd && m.z <= targetZone.bz + hd;
+        if (nearBuilding && m.attackCooldown <= 0) {
+          m.attackCooldown = stakes.monstersFrequent ? 2.0 : 3.5;
+          damageHouse(currentInteriorId, 8);
+          showWarn('💥 MONSTER ATTACKS THE BUILDING!', 1.2);
+        }
+      }
     }
 
     if (Math.abs(m.x) > 160 || Math.abs(m.z) > 160) {
@@ -2880,9 +3031,12 @@ function tickUFO(dt) {
     // Spawn at bottom of UFO, not center
     boltMesh.position.set(g.position.x, g.position.y - 6, g.position.z);
     scene.add(boltMesh);
-    // Aim directly at player ground position — pure downward component dominates
+    // Aim toward player with some spread — lead slightly ahead of current pos
     const tx = player.position.x, tz = player.position.z, ty = 1.5;
-    const dx = tx - boltMesh.position.x, dy = ty - boltMesh.position.y, dz = tz - boltMesh.position.z;
+    const spread = 6; // horizontal inaccuracy radius
+    const sx = tx + (Math.random() - 0.5) * spread;
+    const sz = tz + (Math.random() - 0.5) * spread;
+    const dx = sx - boltMesh.position.x, dy = ty - boltMesh.position.y, dz = sz - boltMesh.position.z;
     const len = Math.sqrt(dx*dx + dy*dy + dz*dz) || 1;
     const BOLT_SPEED = 22;
     ufo.projectiles.push({
@@ -2900,7 +3054,7 @@ function tickUFO(dt) {
 
     // Gently steer toward current player position (homing factor)
     const BOLT_SPEED = 22;
-    const HOMING = 4.0; // how aggressively it steers (units/s²)
+    const HOMING = 1.2; // reduced — bolts steer gently, a moving player can dodge
     const tdx = player.position.x - b.mesh.position.x;
     const tdy = 1.5 - b.mesh.position.y;
     const tdz = player.position.z - b.mesh.position.z;
@@ -2927,7 +3081,20 @@ function tickUFO(dt) {
       takeDamage('aerial');
       scene.remove(b.mesh);
       ufo.projectiles.splice(i, 1);
-    } else if (b.life <= 0 || b.mesh.position.y < -4) {
+    } else if (b.mesh.position.y < 2 || b.life <= 0) {
+      // bolt hit the ground — check for house damage
+      if (stakes.houseDamageable && b.mesh.position.y < 2) {
+        // If player is inside, bolt was aimed at interior-space coords (X~500+),
+        // so use currentInteriorId directly rather than spatial lookup
+        if (insideInterior && currentInteriorId >= 0) {
+          damageHouse(currentInteriorId, 25);
+        } else {
+          const groundZone = findBuildingAtPoint(b.mesh.position.x, b.mesh.position.z);
+          if (groundZone >= 0) damageHouse(groundZone, 8);
+        }
+      }
+      scene.remove(b.mesh);
+      ufo.projectiles.splice(i, 1);
       scene.remove(b.mesh);
       ufo.projectiles.splice(i, 1);
     }
@@ -3063,6 +3230,14 @@ function _detonateUFOStrike(sx, sz) {
   const dist = Math.hypot(player.position.x - sx, player.position.z - sz);
   if (dist < 7 && !insideInterior) takeDamage('aerial');
 
+  // Beam blast damages the building the player is sheltering in
+  if (stakes.houseDamageable && insideInterior && currentInteriorId >= 0) {
+    damageHouse(currentInteriorId, 40);
+  } else if (stakes.houseDamageable) {
+    const hitZone = findBuildingAtPoint(sx, sz);
+    if (hitZone >= 0) damageHouse(hitZone, 15);
+  }
+
   // Explosion flash
   const expMat = new THREE.MeshBasicMaterial({ color: 0x00ff88, transparent: true, opacity: 0.9, side: THREE.DoubleSide });
   const expMesh = new THREE.Mesh(new THREE.CircleGeometry(8, 24), expMat);
@@ -3131,6 +3306,16 @@ function tickAerialStrikes(dt) {
         takeDamage('aerial');
       }
 
+      // house damage — strikes near an occupied building damage it
+      if (stakes.houseDamageable) {
+        const hitZone = findBuildingAtPoint(s.x, s.z);
+        if (hitZone >= 0 && !destroyedHouses.has(hitZone)) {
+          // prioritise if a player is inside, but still deal reduced damage to empty houses
+          const occupied = insideInterior && currentInteriorId === hitZone;
+          damageHouse(hitZone, occupied ? 30 : 10);
+        }
+      }
+
       // visual explosion — bright flash mesh that fades
       const expMat = new THREE.MeshBasicMaterial({ color: 0xff8800, transparent: true, opacity: 0.8, side: THREE.DoubleSide });
       const expMesh = new THREE.Mesh(new THREE.CircleGeometry(7, 20), expMat);
@@ -3148,6 +3333,9 @@ function tickAerialStrikes(dt) {
 }
 
 // ══════ DAMAGE & LIVES ══════
+// Each hit deals 10 HP. At 0 HP the current life is lost and HP resets to 50.
+const DAMAGE_PER_HIT = 10;
+
 function takeDamage(source) {
   if (shieldActive) {
     shieldActive = false;
@@ -3157,16 +3345,32 @@ function takeDamage(source) {
     return;
   }
   if (mapPlayerLives['You'] === undefined) mapPlayerLives['You'] = MAP_MAX_LIVES;
-  mapPlayerLives['You'] = Math.max(0, mapPlayerLives['You'] - 1);
+
+  playerHP -= DAMAGE_PER_HIT;
   flashDamage();
+
+  if (playerHP > 0) {
+    // Still alive within this life
+    updateAllHealthBars();
+    const msgs = { monster:'⚠️ MONSTER HIT!', aerial:'💥 AERIAL STRIKE!' };
+    showWarn(msgs[source] || '⚠️ HIT!', 1.8);
+    return;
+  }
+
+  // HP depleted — lose a life
+  playerHP = HP_PER_LIFE;
+  mapPlayerLives['You'] = Math.max(0, mapPlayerLives['You'] - 1);
   updateAllHealthBars();
 
   if (mapPlayerLives['You'] <= 0) {
+    playerHP = 0;
+    updateAllHealthBars();
     showWarn('💀 YOU ARE ELIMINATED', 99);
     if (inventory.extraLife > 0) {
       inventory.extraLife--;
       updateItemHUD();
       mapPlayerLives['You'] = 1;
+      playerHP = HP_PER_LIFE;
       setTimeout(() => {
         showWarn('❤️ EXTRA LIFE USED — RESPAWNED', 2.5);
         updateAllHealthBars();
@@ -3175,8 +3379,7 @@ function takeDamage(source) {
       }, 1200);
     }
   } else {
-    const msgs = { monster:'⚠️ MONSTER HIT!', aerial:'💥 AERIAL STRIKE!' };
-    showWarn(msgs[source] || '⚠️ HIT!', 1.8);
+    showWarn('💔 LIFE LOST!', 1.8);
   }
 }
 
@@ -3194,7 +3397,7 @@ function randomTeleport() {
   showWarn('⚡ TELEPORTED!', 1.5);
 }
 
-// ══════ HOUSE LOCKOUT (kicked after 15s) ══════
+// ══════ HOUSE TIMER (kicked after 15s) ══════
 function tickHouseTimer(dt) {
   if (!stakes.houseTimerActive || !insideInterior) {
     stakes.houseTimer = 0;
@@ -3456,7 +3659,12 @@ function useItem(type) {
       break;
     }
     case 'extraLife':
-      mapPlayerLives['You'] = Math.min((mapPlayerLives['You'] ?? MAP_MAX_LIVES) + 1, MAP_MAX_LIVES);
+      if (playerHP < HP_PER_LIFE) {
+        // Heal current life to full first; if already full, add a life
+        playerHP = HP_PER_LIFE;
+      } else {
+        mapPlayerLives['You'] = Math.min((mapPlayerLives['You'] ?? MAP_MAX_LIVES) + 1, MAP_MAX_LIVES);
+      }
       updateAllHealthBars();
       showPickupToast('+1 Life!');
       break;
@@ -3555,7 +3763,7 @@ const _stakesTickInterval = setInterval(() => {
     warnTimer -= dt3;
     if (warnTimer <= 0) {
       warnTimer = 0;
-      if (playerLives > 0) warnBanner.style.display = 'none';
+      if ((mapPlayerLives['You'] ?? MAP_MAX_LIVES) > 0) warnBanner.style.display = 'none';
     }
   }
 
@@ -3682,7 +3890,8 @@ window.matchLog = function matchLog(msg, color) {
 const _origTakeDamage = takeDamage;
 window.takeDamage = takeDamage = function(source) {
   const livesBefore = mapPlayerLives['You'] ?? MAP_MAX_LIVES;
-  const hadShield = shieldActive;
+  const hpBefore    = playerHP;
+  const hadShield   = shieldActive;
   _origTakeDamage(source);
   if (hadShield) { matchLog(`🛡️ ${_myDisplayName} blocked a hit with their shield!`, '#44ff88'); return; }
   const livesAfter = mapPlayerLives['You'] ?? MAP_MAX_LIVES;
@@ -3690,7 +3899,10 @@ window.takeDamage = takeDamage = function(source) {
     matchLog(`💀 ${_myDisplayName} was eliminated!`, '#ff4455');
   } else if (livesAfter < livesBefore) {
     const srcLabel = source === 'monster' ? 'a monster' : source === 'aerial' ? 'an aerial strike' : 'damage';
-    matchLog(`⚠️ ${_myDisplayName} was hit by ${srcLabel} (${livesAfter}hp)`, '#ffaa44');
+    matchLog(`💔 ${_myDisplayName} lost a life to ${srcLabel} (${livesAfter} lives left)`, '#ff6644');
+  } else if (playerHP < hpBefore) {
+    const srcLabel = source === 'monster' ? 'a monster' : source === 'aerial' ? 'an aerial strike' : 'damage';
+    matchLog(`⚠️ ${_myDisplayName} was hit by ${srcLabel} (${playerHP}hp)`, '#ffaa44');
   }
 };
 
@@ -3716,7 +3928,7 @@ matchLog('🏁 Match started — good luck!', '#44ff88');
     { label: 'Monsters Aggressive',   text: 'Monsters spawn more frequently and attack aggressively.' },
     { label: 'Aerial Strikes',        text: 'Random areas get struck and deal damage.' },
     { label: 'House Timer (15s)',      text: "Can't stay in a house for more than 15 seconds." },
-    { label: 'House Lockout',         text: 'Players are locked out of all houses.' },
+    { label: 'House Damage',          text: 'Houses can be damaged — buildings can be destroyed.' },
     { label: 'Monster Shadows',       text: 'Monsters are hard to see — only shadows and sounds.' },
     { label: 'No Sprint',             text: 'No sprinting — all players walk only.' },
     { label: 'Still Teleport',        text: 'Stay too long in one spot and you are randomly teleported anywhere on the map.' },
