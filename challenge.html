@@ -148,11 +148,13 @@ canvas { display:block; }
   <div class="comp-card left" id="card-a">
     <div class="comp-name" id="name-a">—</div>
     <div class="comp-stake" id="stake-a"></div>
+    <div id="health-a" style="margin-top:6px;"></div>
     <div class="comp-result" id="result-a"></div>
   </div>
   <div class="comp-card right" id="card-b">
     <div class="comp-name" id="name-b">—</div>
     <div class="comp-stake" id="stake-b"></div>
+    <div id="health-b" style="margin-top:6px;"></div>
     <div class="comp-result" id="result-b"></div>
   </div>
 </div>
@@ -256,15 +258,39 @@ canvas { display:block; }
 (function(){
 
 // ═══════════════════════════════════════
-//  WORLD EFFECTS — persistent state that
-//  carries round-to-round this session
+//  PLAYER LIVES — 7 lives each, loaded from mapState
 // ═══════════════════════════════════════
-const worldState = {
-  monstersRoam:   false,
-  gatherBonus:    1.0,   // multiplier
-  moveDebuffs:    {},    // playerName → speed multiplier
-  moveBuffs:      {},
-};
+const MAX_LIVES = 7;
+
+function loadPlayerLives(roster) {
+  try {
+    const saved = localStorage.getItem('mapState');
+    if (saved) {
+      const s = JSON.parse(saved);
+      if (s.playerLives) return s.playerLives;
+    }
+  } catch(e) {}
+  // fresh start — everyone gets 7 lives
+  const lives = {};
+  roster.forEach(name => { lives[name] = MAX_LIVES; });
+  return lives;
+}
+
+// ═══════════════════════════════════════
+//  WORLD STAKES — cumulative, loaded from mapState
+// ═══════════════════════════════════════
+function loadWorldStakes() {
+  try {
+    const saved = localStorage.getItem('mapState');
+    if (saved) {
+      const s = JSON.parse(saved);
+      if (s.worldStakes) return s.worldStakes;
+    }
+  } catch(e) {}
+  return [];
+}
+
+let worldStakes = loadWorldStakes(); // array of stake strings active on the map
 
 
 // ═══════════════════════════════════════
@@ -299,6 +325,7 @@ function loadRoster() {
 }
 
 const ALL_PLAYERS = loadRoster();
+const playerLives = loadPlayerLives(ALL_PLAYERS);
 
 // Possible stakes each player can carry into a round
 const STAKES = [
@@ -665,7 +692,7 @@ function resetVoteButtons(){
   btnB.style.borderColor='rgba(68,170,255,0.4)';
 }
 
-function castPlayerVote(pick){
+window.castPlayerVote = function castPlayerVote(pick){
   if(playerVotedThisRound) return;
   playerVotedThisRound=true;
   spectatorVotes[YOU]=pick;
@@ -1027,23 +1054,39 @@ function highlightScheduleRow(rNum) {
   });
 }
 
+function renderHealthBar(el, name, color) {
+  const lives = playerLives[name] || 0;
+  const pips = [];
+  for (let i = 0; i < MAX_LIVES; i++) {
+    pips.push(`<span style="
+      display:inline-block; width:10px; height:10px; border-radius:2px; margin:1px;
+      background:${i < lives ? color : 'rgba(255,255,255,0.1)'};
+      box-shadow:${i < lives ? `0 0 4px ${color}` : 'none'};
+    "></span>`);
+  }
+  el.innerHTML = `<div style="font:700 9px monospace;color:#666;letter-spacing:1px;margin-bottom:3px">LIVES</div>` + pips.join('');
+}
+
 function selectCompetitors() {
   const m = matchBracket[currentRound-1];
   competitorA = m.a;
   competitorB = m.b;
   spectators  = ALL_PLAYERS.filter(p=>p!==competitorA && p!==competitorB);
 
-  // assign stakes
+  // assign stakes — winner's stake gets applied to the world
   const sIdx = Math.floor(Math.random()*STAKES.length);
   stakeA = STAKES[sIdx];
   stakeB = STAKES[(sIdx + 1) % STAKES.length];
 
   document.getElementById('name-a').textContent  = competitorA;
-  document.getElementById('stake-a').textContent = 'If wins: '+stakeA;
+  document.getElementById('stake-a').textContent = 'Win stake: '+stakeA;
   document.getElementById('name-b').textContent  = competitorB;
-  document.getElementById('stake-b').textContent = 'If wins: '+stakeB;
-  document.getElementById('result-a').className='comp-result';
-  document.getElementById('result-b').className='comp-result';
+  document.getElementById('stake-b').textContent = 'Win stake: '+stakeB;
+  document.getElementById('result-a').className  = 'comp-result';
+  document.getElementById('result-b').className  = 'comp-result';
+
+  renderHealthBar(document.getElementById('health-a'), competitorA, '#ff8844');
+  renderHealthBar(document.getElementById('health-b'), competitorB, '#44aaff');
 }
 
 function spawnChars() {
@@ -1081,10 +1124,24 @@ function showRoundResult(winner) {
   roundPhase='result';
   refreshScheduleRow(currentRound, winner);
 
-  // track loser for debuff
-  const loser = winner===competitorA ? competitorB : competitorA;
-  const eff   = winner===competitorA ? stakeA : stakeB;
-  roundLosers.push({ player: loser, debuff: eff });
+  const loser      = winner===competitorA ? competitorB : competitorA;
+  const winnerStake = winner===competitorA ? stakeA : stakeB;
+
+  // Winner's stake is applied to the world map for all players
+  if (!worldStakes.includes(winnerStake)) worldStakes.push(winnerStake);
+
+  // Loser loses a life
+  if (playerLives[loser] === undefined) playerLives[loser] = MAX_LIVES;
+  playerLives[loser] = Math.max(0, playerLives[loser] - 1);
+  const eliminated = playerLives[loser] <= 0;
+
+  // Update health bar display
+  const loserIsA = loser === competitorA;
+  renderHealthBar(
+    document.getElementById(loserIsA ? 'health-a' : 'health-b'),
+    loser,
+    loserIsA ? '#ff8844' : '#44aaff'
+  );
 
   // hide vote buttons
   document.getElementById('vote-buttons').style.display='none';
@@ -1101,7 +1158,8 @@ function showRoundResult(winner) {
     }
   });
 
-  const effectText = `Debuff for ${loser}: ${eff}`;
+  const eliminatedText = eliminated ? ` — ${loser} ELIMINATED!` : ` (${playerLives[loser]} lives left)`;
+  const effectText = `🌍 World stake: ${winnerStake}\n💔 ${loser} loses a life${eliminatedText}`;
   const vrHtml = voterResults.map(v=>
     `<span style="color:${v.correct?'#4dffb4':'#ff4455'}">${v.name}: ${v.correct?'✓ correct':'✗ wrong'}</span>`
   ).join('&nbsp;&nbsp;');
@@ -1110,7 +1168,8 @@ function showRoundResult(winner) {
   const title  = document.getElementById('result-title');
   title.textContent = winner+' WINS';
   title.className   = winner===competitorA?'orange':'blue';
-  document.getElementById('result-effect').textContent = effectText;
+  document.getElementById('result-effect').innerHTML =
+    effectText.split('\n').map(l=>`<div>${l}</div>`).join('');
   document.getElementById('result-voter-results').innerHTML = voterResults.length
     ? 'Spectator predictions:<br>'+vrHtml : '';
   splash.classList.add('show');
@@ -1123,7 +1182,7 @@ function showRoundResult(winner) {
     if(cdSecs <= 0){
       clearInterval(cdInterval);
       splash.classList.remove('show');
-      showEffectBanner(eff);
+      showEffectBanner(winnerStake);
       if(currentRound < MAX_ROUNDS){
         setTimeout(startRound, 2200);
       } else {
@@ -1138,12 +1197,13 @@ function showRoundResult(winner) {
 
 function returnToMap() {
   setPhaseLabel('Returning to map...');
-  // Patch debuffs into the saved mapState
   try {
     const saved = localStorage.getItem('mapState');
     if (saved) {
       const s = JSON.parse(saved);
-      s.debuffs = roundLosers.map(r => `${r.player}: ${r.debuff}`);
+      s.worldStakes  = worldStakes;   // cumulative world-active stakes
+      s.playerLives  = playerLives;   // updated lives for all players
+      s.fromChallenge = true;         // tells map.html this is a genuine return, not a stale entry
       localStorage.setItem('mapState', JSON.stringify(s));
     }
   } catch(e) {}

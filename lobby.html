@@ -819,6 +819,7 @@ function startGame(){
     return { name: n, char: i>=0 ? BOT_CHARS[i] : 'Scout' };
   });
   localStorage.setItem('teamBots', JSON.stringify(bots));
+  localStorage.removeItem('mapState'); // clear any stale state from a previous session
   showToast('Launching Compound...');
   setTimeout(()=>{ window.location.href='map.html'; }, 1800);
 }

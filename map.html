@@ -9,9 +9,12 @@ body { background:#1a1a1a; overflow:hidden; }
 canvas { display:block; }
 #ui {
   position:fixed; bottom:20px; left:50%; transform:translateX(-50%);
-  color:#fff; font:12px/1.8 monospace;
-  background:rgba(0,0,0,0.6); padding:8px 20px; border-radius:8px;
+  color:rgba(255,255,255,0.55); font:500 11px/1 system-ui,sans-serif;
+  background:rgba(10,10,15,0.75); padding:9px 22px; border-radius:100px;
+  border:1px solid rgba(255,255,255,0.08);
+  backdrop-filter:blur(12px) saturate(1.4);
   text-align:center; pointer-events:none; user-select:none;
+  letter-spacing:0.04em; white-space:nowrap;
 }
 #err {
   display:none; position:fixed; top:0; left:0; width:100%;
@@ -31,28 +34,50 @@ canvas { display:block; }
 /* ── CHALLENGE TIMER HUD ── */
 #challenge-timer {
   position:fixed; top:16px; right:20px;
-  background:rgba(0,0,0,0.72); border:1px solid rgba(255,255,255,0.12);
-  border-radius:10px; padding:8px 18px; z-index:50;
-  font:700 13px monospace; color:#fff; text-align:center;
-  pointer-events:none; user-select:none;
+  background:rgba(8,8,14,0.82); border:1px solid rgba(255,255,255,0.1);
+  border-radius:14px; padding:10px 16px 10px; z-index:50;
+  text-align:center; pointer-events:none; user-select:none;
+  backdrop-filter:blur(14px) saturate(1.5);
+  box-shadow:0 4px 24px rgba(0,0,0,0.45), inset 0 1px 0 rgba(255,255,255,0.06);
+  min-width:100px;
 }
 #challenge-timer .ct-label {
-  font:700 9px monospace; letter-spacing:2px; color:#888;
-  text-transform:uppercase; margin-bottom:3px;
+  font:600 9px/1 system-ui,sans-serif; letter-spacing:0.18em; color:rgba(255,255,255,0.35);
+  text-transform:uppercase; margin-bottom:6px;
 }
 #challenge-timer .ct-num {
-  font:900 28px monospace; color:#4dffb4;
-  text-shadow:0 0 12px #4dffb4; line-height:1;
-  transition:color 0.3s;
+  font:800 26px/1 system-ui,sans-serif; color:#4dffb4;
+  text-shadow:0 0 16px rgba(77,255,180,0.6); letter-spacing:0.02em;
+  transition:color 0.3s, text-shadow 0.3s;
 }
-#challenge-timer .ct-num.urgent { color:#ff4455; text-shadow:0 0 12px #ff4455; }
+#challenge-timer .ct-num.urgent { color:#ff4455; text-shadow:0 0 16px rgba(255,68,85,0.7); }
 #challenge-timer .ct-bar-wrap {
-  margin-top:5px; height:4px; background:rgba(255,255,255,0.1);
-  border-radius:2px; overflow:hidden;
+  margin-top:8px; height:3px; background:rgba(255,255,255,0.08);
+  border-radius:4px; overflow:hidden;
 }
 #challenge-timer .ct-bar {
-  height:100%; background:#4dffb4; border-radius:2px;
+  height:100%; background:linear-gradient(90deg,#2affa0,#4dffb4); border-radius:4px;
   transition:width 0.5s linear, background 0.3s;
+  box-shadow:0 0 6px rgba(77,255,180,0.5);
+}
+
+/* ── MATCH TIMER ── */
+#match-timer {
+  position:fixed; top:16px; right:140px;
+  background:rgba(8,8,14,0.82); border:1px solid rgba(255,255,255,0.1);
+  border-radius:14px; padding:10px 16px; z-index:50;
+  text-align:center; pointer-events:none; user-select:none;
+  backdrop-filter:blur(14px) saturate(1.5);
+  box-shadow:0 4px 24px rgba(0,0,0,0.45), inset 0 1px 0 rgba(255,255,255,0.06);
+  min-width:90px;
+}
+#match-timer .mt-label {
+  font:600 9px/1 system-ui,sans-serif; letter-spacing:0.18em; color:rgba(255,255,255,0.35);
+  text-transform:uppercase; margin-bottom:6px;
+}
+#match-timer .mt-num {
+  font:800 26px/1 system-ui,sans-serif; color:#fff;
+  letter-spacing:0.02em;
 }
 
 /* ── CHALLENGE FLASH OVERLAY ── */
@@ -63,11 +88,12 @@ canvas { display:block; }
 }
 #challenge-flash.show { display:flex; }
 #challenge-flash .cf-text {
-  font:900 42px monospace; color:#fff; letter-spacing:4px;
-  text-transform:uppercase; text-shadow:0 0 40px #fff;
+  font:800 44px/1 system-ui,sans-serif; color:#fff; letter-spacing:0.15em;
+  text-transform:uppercase; text-shadow:0 0 50px rgba(255,255,255,0.6);
 }
 #challenge-flash .cf-sub {
-  font:700 14px monospace; color:#888; letter-spacing:2px;
+  font:400 13px/1 system-ui,sans-serif; color:rgba(255,255,255,0.4); letter-spacing:0.2em;
+  text-transform:uppercase;
 }
 </style>
 </head>
@@ -76,6 +102,10 @@ canvas { display:block; }
 <div id="cross"></div>
 <div id="ui">WASD — Move &nbsp;|&nbsp; Click — Lock Mouse &nbsp;|&nbsp; Mouse — Look &nbsp;|&nbsp; Shift — Sprint &nbsp;|&nbsp; Space — Jump &nbsp;|&nbsp; Double-Space — Fly &nbsp;|&nbsp; Ctrl — Descend</div>
 
+<div id="match-timer">
+  <div class="mt-label">Match Time</div>
+  <div class="mt-num" id="mt-num">0:00</div>
+</div>
 <div id="challenge-timer">
   <div class="ct-label">Challenge In</div>
   <div class="ct-num" id="ct-num">1:30</div>
@@ -1224,7 +1254,11 @@ function updateCam(){
 //  INPUT
 // ═══════════════════════════════════════════════
 const K={};
-window.addEventListener('keydown',e=>{ K[e.code]=true; if(e.code!=='F5'&&e.code!=='F12') e.preventDefault(); });
+window.addEventListener('keydown',e=>{
+  // No-sprint stake: block Shift when active
+  if((e.code==='ShiftLeft'||e.code==='ShiftRight') && stakes.noSprint) return;
+  K[e.code]=true; if(e.code!=='F5'&&e.code!=='F12') e.preventDefault();
+});
 window.addEventListener('keyup',  e=>{ K[e.code]=false; });
 
 renderer.domElement.addEventListener('click',()=>renderer.domElement.requestPointerLock());
@@ -1233,7 +1267,7 @@ document.addEventListener('pointerlockchange',()=>{ locked=document.pointerLockE
 document.addEventListener('mousemove',e=>{
   if(!locked)return;
   yaw  -=e.movementX*0.0022;
-  pitch =Math.max(-0.5,Math.min(0.9,pitch-e.movementY*0.0022));
+  pitch =Math.max(-0.5,Math.min(1.3,pitch-e.movementY*0.0022));
 });
 
 // ═══════════════════════════════════════════════
@@ -1262,18 +1296,15 @@ const GRAVITY = 18;
 const JUMP_V  = 8;
 const FLY_SPD = 10;
 
-// Double-tap Space to toggle fly
+// Double-tap Space to toggle fly — DISABLED (stakes: no fly, only jump)
 let lastSpaceTime = 0;
 window.addEventListener('keydown', e => {
   if (e.code === 'Space') {
     const now = performance.now();
-    if (now - lastSpaceTime < 300) {
-      flying = !flying;
-      velY = 0;
-    } else if (!flying && player.position.y <= 0.05) {
-      velY = JUMP_V; // single tap = jump when grounded
-    }
     lastSpaceTime = now;
+    if (!flying && player.position.y <= 0.05) {
+      velY = JUMP_V;
+    }
   }
 });
 
@@ -1376,8 +1407,165 @@ function animate(){
   updateCam();
   renderer.render(scene,camera);
   if (typeof tickOutsideView === 'function') tickOutsideView();
+  if (typeof tickMinimap === 'function') tickMinimap();
 }
 animate();
+
+// ── MINIMAP ──────────────────────────────────────────────────────────────────
+(function() {
+  const SIZE   = 180;   // canvas px
+  const WORLD  = 260;   // world units spanning the map (-130 to +130 covers everything)
+  const SCALE  = SIZE / WORLD;
+  const PAD    = 12;    // screen edge padding
+
+  // container
+  const wrap = document.createElement('div');
+  wrap.style.cssText = `
+    position:fixed; bottom:${PAD}px; left:${PAD}px;
+    width:${SIZE}px; height:${SIZE}px;
+    border-radius:10px; overflow:hidden;
+    border:1px solid rgba(255,255,255,0.18);
+    box-shadow:0 2px 12px rgba(0,0,0,0.6);
+    z-index:25; pointer-events:none;
+  `;
+
+  // static layer — drawn once (buildings/roads)
+  const bgCanvas = document.createElement('canvas');
+  bgCanvas.width = bgCanvas.height = SIZE;
+  const bgCtx = bgCanvas.getContext('2d');
+
+  // dynamic layer — redrawn each frame (player + items)
+  const fgCanvas = document.createElement('canvas');
+  fgCanvas.width = fgCanvas.height = SIZE;
+  fgCanvas.style.cssText = 'position:absolute;top:0;left:0;';
+  const fgCtx = fgCanvas.getContext('2d');
+
+  wrap.appendChild(bgCanvas);
+  wrap.appendChild(fgCanvas);
+  document.body.appendChild(wrap);
+
+  // world → canvas coord conversion
+  function wx(x) { return (x + WORLD / 2) * SCALE; }
+  function wz(z) { return (z + WORLD / 2) * SCALE; }
+  function ww(w) { return w * SCALE; }
+
+  // ── draw static background ──
+  // ground fill
+  bgCtx.fillStyle = '#1c2a1c';
+  bgCtx.fillRect(0, 0, SIZE, SIZE);
+
+  // roads — light grey strips between the city blocks
+  bgCtx.fillStyle = '#3a3a3a';
+  // main east-west road ~z=0
+  bgCtx.fillRect(0, wz(-7), SIZE, ww(14));
+  // main north-south road ~x=0
+  bgCtx.fillRect(wx(-7), 0, ww(14), SIZE);
+  // secondary roads
+  const roads = [
+    // [x1,z1, x2,z2] — all horizontal or vertical strips, drawn as rects
+    { x:-130, z:-5,  w:260, h:10, horiz:true  },  // mid horiz
+    { x:-5,   z:-130,w:10,  h:260, horiz:false },  // mid vert
+  ];
+  bgCtx.fillStyle = '#2e2e2e';
+  bgCtx.fillRect(wx(-7), 0, ww(14), SIZE);
+  bgCtx.fillRect(0, wz(-7), SIZE, ww(14));
+
+  // draw every collider as a building block
+  colliders.forEach(c => {
+    if (c.interior) return; // skip interior colliders
+    const cx = (c.minX + c.maxX) / 2;
+    const cz = (c.minZ + c.maxZ) / 2;
+    const cw = c.maxX - c.minX;
+    const cd = c.maxZ - c.minZ;
+    // skip very large ground planes / perimeter walls (>80 units wide)
+    if (cw > 80 || cd > 80) return;
+    bgCtx.fillStyle = '#5a6a58';
+    bgCtx.fillRect(wx(c.minX), wz(c.minZ), ww(cw), ww(cd));
+  });
+
+  // perimeter border
+  bgCtx.strokeStyle = 'rgba(77,255,180,0.35)';
+  bgCtx.lineWidth = 1.5;
+  bgCtx.strokeRect(1, 1, SIZE - 2, SIZE - 2);
+
+  // spawn-point dots (dim, static)
+  ITEM_SPAWN_COORDS.forEach(([sx, sz]) => {
+    bgCtx.beginPath();
+    bgCtx.arc(wx(sx), wz(sz), 2, 0, Math.PI * 2);
+    bgCtx.fillStyle = 'rgba(255,255,255,0.12)';
+    bgCtx.fill();
+  });
+
+  // item-type colours matching ITEM_DEFS
+  const ITEM_COLORS = {
+    houseCard: '#44aaff',
+    extraLife:  '#ff4455',
+    speedBoots: '#ffdd00',
+    shield:     '#44ff88',
+  };
+
+  let pulse = 0;
+
+  window.tickMinimap = function() {
+    pulse += 0.05;
+
+    fgCtx.clearRect(0, 0, SIZE, SIZE);
+
+    // active powerup blips with animated pulse ring
+    activeItems.forEach(item => {
+      const px = wx(item.x);
+      const pz = wz(item.z);
+      const col = ITEM_COLORS[item.type] || '#ffffff';
+
+      // outer pulse ring
+      const r = 4 + Math.sin(pulse + item.floatT) * 2;
+      fgCtx.beginPath();
+      fgCtx.arc(px, pz, r, 0, Math.PI * 2);
+      fgCtx.strokeStyle = col;
+      fgCtx.globalAlpha = 0.35 + Math.sin(pulse + item.floatT) * 0.2;
+      fgCtx.lineWidth = 1.5;
+      fgCtx.stroke();
+
+      // solid dot
+      fgCtx.beginPath();
+      fgCtx.arc(px, pz, 3, 0, Math.PI * 2);
+      fgCtx.fillStyle = col;
+      fgCtx.globalAlpha = 1;
+      fgCtx.fill();
+    });
+
+    // player dot
+    const ppx = wx(player.position.x);
+    const ppz = wz(player.position.z);
+
+    // direction cone
+    fgCtx.save();
+    fgCtx.translate(ppx, ppz);
+    fgCtx.rotate(-yaw);
+    fgCtx.beginPath();
+    fgCtx.moveTo(0, -9);
+    fgCtx.lineTo(5, 4);
+    fgCtx.lineTo(-5, 4);
+    fgCtx.closePath();
+    fgCtx.fillStyle = 'rgba(255,255,255,0.35)';
+    fgCtx.fill();
+    fgCtx.restore();
+
+    // player dot
+    fgCtx.beginPath();
+    fgCtx.arc(ppx, ppz, 4, 0, Math.PI * 2);
+    fgCtx.fillStyle = '#ffffff';
+    fgCtx.globalAlpha = 1;
+    fgCtx.fill();
+    fgCtx.beginPath();
+    fgCtx.arc(ppx, ppz, 4, 0, Math.PI * 2);
+    fgCtx.strokeStyle = '#4dffb4';
+    fgCtx.lineWidth = 1.5;
+    fgCtx.stroke();
+
+    fgCtx.globalAlpha = 1;
+  };
+})();
 
 // ═══════════════════════════════════════════════
 //  ITEMS
@@ -1418,16 +1606,26 @@ function tickItems(dt) {
     const dx = player.position.x - item.x;
     const dz = player.position.z - item.z;
     if (Math.hypot(dx, dz) < 1.8) {
+      const MAX_PER_TYPE = 3;
+      if (inventory[item.type] >= MAX_PER_TYPE) continue; // full — can't pick up
       inventory[item.type]++;
       scene.remove(item.mesh);
       scene.remove(item.halo);
       activeItems.splice(i, 1);
       showPickupToast(ITEM_DEFS[item.type].label);
       updateItemHUD();
+      if (typeof window.matchLog === 'function') {
+        const _pn = (() => { try { return JSON.parse(localStorage.getItem('mapState')||'{}').playerName||'You'; } catch(e){return 'You';} })();
+        window.matchLog(`📦 ${_pn} picked up a ${ITEM_DEFS[item.type].label}!`, '#aaddff');
+      }
 
-      // respawn as a random item type at a random spawn coord after 30s
+      // respawn only if world is under the cap
       setTimeout(() => {
-        const coord = ITEM_SPAWN_COORDS[Math.floor(Math.random() * ITEM_SPAWN_COORDS.length)];
+        if (activeItems.length >= MAX_ACTIVE_ITEMS) return;
+        const occupied = new Set(activeItems.map(it => `${it.x},${it.z}`));
+        const free = ITEM_SPAWN_COORDS.filter(([sx, sz]) => !occupied.has(`${sx},${sz}`));
+        if (!free.length) return;
+        const coord = free[Math.floor(Math.random() * free.length)];
         const type  = itemTypes[Math.floor(Math.random() * itemTypes.length)];
         spawnItem(type, coord[0], coord[1]);
       }, 30000);
@@ -1435,26 +1633,38 @@ function tickItems(dt) {
   }
 }
 
+// ── Bottom HUD wrapper (health + items in one row) ──
+const bottomHUD = document.createElement('div');
+bottomHUD.style.cssText = `
+  position:fixed; bottom:58px; left:50%; transform:translateX(-50%);
+  display:flex; align-items:stretch; gap:8px; z-index:20; user-select:none;
+`;
+document.body.appendChild(bottomHUD);
+
 // ── HUD ──
 const itemHUD = document.createElement('div');
 itemHUD.style.cssText = `
-  position:fixed; top:16px; left:50%; transform:translateX(-50%);
-  display:flex; gap:10px; z-index:20; pointer-events:none; user-select:none;
+  display:flex; gap:6px;
+  padding:8px 10px; border-radius:16px;
+  background:rgba(8,8,14,0.78); border:1px solid rgba(255,255,255,0.08);
+  backdrop-filter:blur(14px) saturate(1.4);
+  box-shadow:0 4px 24px rgba(0,0,0,0.5),inset 0 1px 0 rgba(255,255,255,0.05);
 `;
-document.body.appendChild(itemHUD);
+bottomHUD.appendChild(itemHUD);
 
 const HUD_ICONS = { houseCard:'🏠', extraLife:'❤️', speedBoots:'👟', shield:'🛡️' };
 
 function updateItemHUD() {
   itemHUD.innerHTML = Object.entries(inventory).map(([type, count]) => `
     <div style="
-      background:rgba(0,0,0,0.65); border:1px solid rgba(255,255,255,0.15);
-      border-radius:8px; padding:6px 12px; text-align:center;
-      font:700 11px monospace; color:${count > 0 ? '#fff' : '#555'};
+      background:rgba(20,20,30,0.85); border:1px solid ${count > 0 ? 'rgba(77,255,180,0.4)' : 'rgba(255,255,255,0.1)'};
+      border-radius:10px; padding:6px 14px; text-align:center; min-width:64px;
+      font:700 10px/1.4 monospace; color:${count > 0 ? '#fff' : '#555'};
+      backdrop-filter:blur(4px);
     ">
-      <div style="font-size:18px; line-height:1.2">${HUD_ICONS[type]}</div>
-      <div>${ITEM_DEFS[type].label}</div>
-      <div style="color:${count > 0 ? '#4dffb4' : '#444'}">x${count}</div>
+      <div style="font-size:20px; line-height:1.3; filter:${count > 0 ? 'none' : 'grayscale(1) opacity(0.4)'}">${HUD_ICONS[type]}</div>
+      <div style="font-size:9px; letter-spacing:0.03em">${ITEM_DEFS[type].label}</div>
+      <div style="color:${count > 0 ? '#4dffb4' : '#444'}; font-size:11px">x${count}</div>
     </div>
   `).join('');
 }
@@ -1463,10 +1673,14 @@ updateItemHUD();
 // ── PICKUP TOAST ──
 const toast = document.createElement('div');
 toast.style.cssText = `
-  position:fixed; bottom:80px; left:50%; transform:translateX(-50%);
-  background:rgba(0,0,0,0.8); border:1px solid rgba(255,255,255,0.2);
-  border-radius:8px; padding:10px 24px; font:700 13px monospace; color:#4dffb4;
-  z-index:30; pointer-events:none; opacity:0; transition:opacity 0.3s;
+  position:fixed; bottom:170px; left:50%; transform:translateX(-50%) translateY(4px);
+  background:rgba(8,8,14,0.9); border:1px solid rgba(77,255,180,0.25);
+  border-radius:100px; padding:8px 20px;
+  font:600 12px/1 system-ui,sans-serif; color:#4dffb4; letter-spacing:0.05em;
+  backdrop-filter:blur(14px);
+  box-shadow:0 4px 20px rgba(0,0,0,0.5), 0 0 12px rgba(77,255,180,0.08);
+  z-index:30; pointer-events:none; opacity:0;
+  transition:opacity 0.25s, transform 0.25s;
 `;
 document.body.appendChild(toast);
 let toastTimer = null;
@@ -1474,13 +1688,21 @@ let toastTimer = null;
 function showPickupToast(label) {
   toast.textContent = '+ ' + label + ' picked up!';
   toast.style.opacity = '1';
+  toast.style.transform = 'translateX(-50%) translateY(0)';
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => { toast.style.opacity = '0'; }, 2200);
+  toastTimer = setTimeout(() => {
+    toast.style.opacity = '0';
+    toast.style.transform = 'translateX(-50%) translateY(-6px)';
+  }, 2200);
 }
 
 // ── SPAWN ALL ITEMS ──
 const itemTypes = Object.keys(ITEM_DEFS);
-ITEM_SPAWN_COORDS.forEach(([x, z], i) => {
+const MAX_ACTIVE_ITEMS = 3;
+
+// shuffle spawn coords and only seed MAX_ACTIVE_ITEMS
+const _shuffled = [...ITEM_SPAWN_COORDS].sort(() => Math.random() - 0.5);
+_shuffled.slice(0, MAX_ACTIVE_ITEMS).forEach(([x, z], i) => {
   spawnItem(itemTypes[i % itemTypes.length], x, z);
 });
 
@@ -1490,6 +1712,167 @@ ITEM_SPAWN_COORDS.forEach(([x, z], i) => {
 const CHALLENGE_INTERVAL = 45; // seconds
 let challengeTimer = CHALLENGE_INTERVAL;
 let challengePending = false;
+
+// ── World stakes — active for all players ──
+const activeWorldStakes = [];
+
+// Per-player lives — 7 each to start
+const MAP_MAX_LIVES = 7;
+const mapPlayerLives = { 'You': MAP_MAX_LIVES };
+
+// ── Player HP panel — sits left of item hotbar inside bottomHUD ──
+const playerHPEl = document.createElement('div');
+playerHPEl.style.cssText = `
+  pointer-events:none; user-select:none;
+  background:rgba(8,8,14,0.78); border:1px solid rgba(220,50,60,0.25);
+  border-radius:14px; padding:11px 14px 10px;
+  backdrop-filter:blur(14px) saturate(1.4);
+  box-shadow:0 4px 24px rgba(0,0,0,0.5),inset 0 1px 0 rgba(255,80,80,0.06);
+  width:148px; font:600 10px/1 system-ui,sans-serif;
+`;
+bottomHUD.insertBefore(playerHPEl, bottomHUD.firstChild);
+
+function updatePlayerHPPanel() {
+  const lives = mapPlayerLives['You'] ?? MAP_MAX_LIVES;
+  const pct = Math.round((lives / MAP_MAX_LIVES) * 100);
+  const barColor = pct > 50 ? '#ff3355' : pct > 25 ? '#ff6622' : '#ff1133';
+  const glowColor = pct > 50 ? 'rgba(255,51,85,0.55)' : pct > 25 ? 'rgba(255,102,34,0.55)' : 'rgba(255,17,51,0.7)';
+  const hearts = Array.from({length: MAP_MAX_LIVES}, (_, i) =>
+    `<span style="font-size:13px;line-height:1;
+      filter:${i < lives ? 'none' : 'grayscale(1) opacity(0.18)'};
+      text-shadow:${i < lives ? `0 0 6px ${glowColor}` : 'none'};
+      transition:filter 0.2s;">${i < lives ? '❤️' : '🖤'}</span>`
+  ).join('');
+  playerHPEl.innerHTML = `
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px">
+      <div style="color:rgba(255,255,255,0.35);font-size:9px;letter-spacing:0.18em;text-transform:uppercase">Health</div>
+      <div style="color:${barColor};font-size:12px;font-weight:800;letter-spacing:0.02em;text-shadow:0 0 8px ${glowColor}">${lives}<span style="color:rgba(255,255,255,0.22);font-size:9px;font-weight:400"> / ${MAP_MAX_LIVES}</span></div>
+    </div>
+    <div style="background:rgba(255,255,255,0.07);border-radius:6px;height:7px;overflow:hidden;margin-bottom:10px;position:relative">
+      <div style="height:100%;width:${pct}%;
+        background:linear-gradient(90deg,${barColor}cc,${barColor});
+        border-radius:6px;
+        box-shadow:0 0 10px ${glowColor};
+        transition:width 0.4s cubic-bezier(.4,0,.2,1),background 0.3s;"></div>
+    </div>
+    <div style="display:flex;align-items:center;gap:1px">${hearts}</div>
+  `;
+}
+
+// ── Opponent list — compact, top-right ──
+const healthBarsEl = document.createElement('div');
+healthBarsEl.style.cssText = `
+  position:fixed; top:16px; left:20px; z-index:50;
+  display:flex; flex-direction:column; gap:4px;
+  pointer-events:none; user-select:none;
+`;
+document.body.appendChild(healthBarsEl);
+
+function renderPlayerHealthBar(name, lives, isYou) {
+  if (isYou) return '';
+  const hearts = Array.from({length: MAP_MAX_LIVES}, (_, i) =>
+    `<span style="font-size:9px;line-height:1;filter:${i < lives ? 'none' : 'grayscale(1) opacity(0.2)'}">❤️</span>`
+  ).join('');
+  return `<div style="
+    background:rgba(8,8,14,0.78);border:1px solid rgba(255,255,255,0.07);
+    border-radius:8px;padding:5px 10px;
+    font:500 9px/1 system-ui,sans-serif;color:rgba(255,255,255,0.5);
+    backdrop-filter:blur(10px);display:flex;align-items:center;gap:7px;">
+    <span style="display:flex;align-items:center;gap:1px">${hearts}</span>
+    <span style="letter-spacing:0.04em">${name}</span>
+    ${lives <= 0 ? '<span style="color:#ff4455;font-size:8px;letter-spacing:0.08em">ELIM</span>' : ''}
+  </div>`;
+}
+
+function updateAllHealthBars() {
+  const names = ['You', ...teamBotData.map(d => d.name)];
+  names.forEach(name => {
+    if (mapPlayerLives[name] === undefined) mapPlayerLives[name] = MAP_MAX_LIVES;
+  });
+  healthBarsEl.innerHTML = names.map(n =>
+    renderPlayerHealthBar(n, mapPlayerLives[n] || 0, n === 'You')
+  ).join('');
+  updatePlayerHPPanel();
+}
+
+// ── Activate a world stake (applies to all players on the map) ──
+function activateWorldStake(stakeText) {
+  const text = stakeText.toLowerCase();
+
+  if (text.includes("can't stay in a house") || text.includes('15 seconds')) {
+    stakes.houseTimerActive = true;
+  }
+  if (text.includes('alien invasion') || text.includes('extraterrestrial')) {
+    stakes.alienInvasion = true;
+    stakes.monstersActive = true;
+    stakes.aerialStrikeTimer = 8;
+    // defer calls that need later-declared functions/elements
+    setTimeout(() => {
+      applyFogStake(true);
+      addEerieLights();
+      if (alienBanner) alienBanner.style.display = 'block';
+      for (let i = 0; i < 4; i++) createMonster(true);
+      if (!ufo) buildUFO();
+    }, 0);
+  }
+  if (text.includes('fog rolls in') || text.includes('limited vision')) {
+    stakes.fogEnabled = true;
+    applyFogStake(true);
+  }
+  if (text.includes('monsters roam') && !text.includes('faster') && !text.includes('frequently') && !text.includes('aggressive')) {
+    stakes.monstersActive = true;
+    for (let i = 0; i < 3; i++) createMonster();
+  }
+  if (text.includes('monsters run faster')) {
+    stakes.monstersActive = true;
+    stakes.monstersFast = true;
+    for (let i = 0; i < 3; i++) createMonster();
+  }
+  if (text.includes('random areas') && text.includes('damage')) {
+    stakes.aerialActive = true;
+    stakes.aerialStrikeTimer = 8;
+  }
+  if (text.includes('spawn more frequently') || text.includes('aggressively')) {
+    stakes.monstersActive = true;
+    stakes.monstersFrequent = true;
+    for (let i = 0; i < 4; i++) createMonster();
+  }
+  if (text.includes('hard to see') || text.includes('shadows')) {
+    stakes.monstersActive = true;
+    stakes.monsterShadows = true;
+    for (let i = 0; i < 3; i++) createMonster();
+  }
+  if (text.includes('no sprinting') || text.includes('walk only')) {
+    stakes.noSprint = true;
+    updateUIBar();
+  }
+  if (text.includes('stay too long') || text.includes('randomly teleported')) {
+    stakes.stillTeleportActive = true;
+    _stillInitialized = false;
+  }
+  if (text.includes('locked out') || text.includes('houses')) {
+    stakes.houseLockout = true;
+  }
+  if (text.includes('blindfolded')) {
+    stakes.blindfoldActive = true;
+    stakes.blindfoldTimer = 20;
+  }
+}
+
+// ── Banner showing new world stakes when returning from challenge ──
+function showWorldStakeBanner(stakesList) {
+  const el = document.createElement('div');
+  el.style.cssText = `
+    position:fixed; top:20px; left:50%; transform:translateX(-50%);
+    background:rgba(0,0,0,0.92); border:1px solid rgba(77,255,180,0.4);
+    border-radius:12px; padding:16px 32px; z-index:170; text-align:center;
+    font:700 12px monospace; color:#4dffb4; max-width:520px; line-height:2;
+  `;
+  el.innerHTML = `<div style="color:#fff;margin-bottom:8px;letter-spacing:3px;font-size:13px">🌍 WORLD STAKES ACTIVATED</div>` +
+    stakesList.map(s => `<div style="color:#ffdd44">${s}</div>`).join('');
+  document.body.appendChild(el);
+  setTimeout(() => el.remove(), 7000);
+}
 
 // ── debuff banner shown on return from challenge ──
 function showDebuffBanner(debuffs) {
@@ -1506,35 +1889,48 @@ function showDebuffBanner(debuffs) {
   setTimeout(() => el.remove(), 6000);
 }
 
-// Check if we're returning from challenge — restore state if so
-(function restoreFromChallenge() {
+// Check if we're returning from challenge — deferred so all declarations
+// (stakes, buildUFO, alienBanner, etc.) are fully initialized first
+function restoreFromChallenge() {
   const saved = localStorage.getItem('mapState');
   if (!saved) return;
   localStorage.removeItem('mapState');
-  try {
-    const s = JSON.parse(saved);
-    // restore player position
-    player.position.set(s.px, s.py, s.pz);
-    yaw   = s.yaw   || 0;
-    pitch = s.pitch || 0.3;
-    // restore inventory
-    Object.keys(s.inventory).forEach(k => { inventory[k] = s.inventory[k]; });
-    updateItemHUD();
-    // restore bot positions
-    teamBots.forEach((g, i) => {
-      if (s.bots && s.bots[i]) {
-        g.position.set(s.bots[i].x, s.bots[i].y, s.bots[i].z);
-      }
-    });
-    // restore challenge timer (so it picks up where it left off — reset to full)
-    challengeTimer = CHALLENGE_INTERVAL;
-    // apply any debuffs from challenge results
-    const debuffs = s.debuffs || [];
-    if (debuffs.length) {
-      showDebuffBanner(debuffs);
+  let s;
+  try { s = JSON.parse(saved); } catch(e) { return; }
+  // only restore if challenge.html explicitly marked this as a return — ignores stale entries
+  if (!s.fromChallenge) return;
+
+  player.position.set(s.px, s.py, s.pz);
+  yaw   = s.yaw   || 0;
+  pitch = s.pitch || 0.3;
+
+  Object.keys(s.inventory || {}).forEach(k => { inventory[k] = s.inventory[k]; });
+  updateItemHUD();
+
+  teamBots.forEach((g, i) => {
+    if (s.bots && s.bots[i]) g.position.set(s.bots[i].x, s.bots[i].y, s.bots[i].z);
+  });
+
+  // restore match elapsed so the timer doesn't reset to 0:00 on return
+  if (s.matchElapsed != null) matchElapsed = s.matchElapsed;
+
+  // fresh full interval — timer was at 0 when we left, don't carry that back
+  challengeTimer = CHALLENGE_INTERVAL;
+
+  if (s.playerLives) {
+    Object.assign(mapPlayerLives, s.playerLives);
+    updateAllHealthBars();
+  }
+
+  const newWorldStakes = s.worldStakes || [];
+  newWorldStakes.forEach(stakeText => {
+    if (!activeWorldStakes.includes(stakeText)) {
+      activeWorldStakes.push(stakeText);
+      activateWorldStake(stakeText);
     }
-  } catch(e) { console.warn('mapState restore failed', e); }
-})();
+  });
+  if (newWorldStakes.length) showWorldStakeBanner(newWorldStakes);
+}
 
 function saveMapState() {
   const bots = teamBots.map(g => ({ x: g.position.x, y: g.position.y, z: g.position.z }));
@@ -1550,9 +1946,13 @@ function saveMapState() {
     yaw, pitch,
     inventory: { ...inventory },
     bots,
-    botData: teamBotData, // preserve raw bot definitions so they rebuild on return
+    botData: teamBotData,
     roster,
     groundItems: activeItems.map(it => ({ type: it.type, x: it.x, z: it.z })),
+    playerLives: { ...mapPlayerLives },   // persist lives across challenges
+    worldStakes: [...activeWorldStakes],  // persist world stakes across challenges
+    challengeTimer,                       // persist remaining time so it doesn't reset to full
+    matchElapsed,                         // persist match elapsed so timer doesn't reset on return
   };
   localStorage.setItem('mapState', JSON.stringify(state));
 }
@@ -1564,6 +1964,16 @@ function launchChallengeRoom() {
   const flash = document.getElementById('challenge-flash');
   flash.classList.add('show');
   setTimeout(() => { window.location.href = 'challenge.html'; }, 1800);
+}
+
+// ── Match elapsed timer ──
+let matchElapsed = 0;
+const _mtNumEl = document.getElementById('mt-num');
+function tickMatchTimer(dt) {
+  matchElapsed += dt;
+  const mins = Math.floor(matchElapsed / 60);
+  const secs = Math.floor(matchElapsed % 60);
+  _mtNumEl.textContent = mins + ':' + String(secs).padStart(2, '0');
 }
 
 // ── update timer each frame (called from animate) ──
@@ -1596,6 +2006,7 @@ setInterval(() => {
   const dt  = Math.min((now - _lastChallengeTickTime) / 1000, 0.2);
   _lastChallengeTickTime = now;
   tickChallengeTimer(dt);
+  tickMatchTimer(dt);
 }, 100);
 
 // ═══════════════════════════════════════════════
@@ -1961,6 +2372,7 @@ btnLookOutside.onclick = () => {
 };
 
 function enterInterior(zoneId, doorX, doorZ) {
+  if (stakes.houseLockout) { showWarn('🔒 HOUSES LOCKED!', 2); return; }
   if (interiorCooldown > 0) return;
   if (insideInterior) return;
 
@@ -2067,6 +2479,1328 @@ const _interiorTickInterval = setInterval(() => {
   _interiorTickInterval._last = now2;
   tickInteriorZones(dt2);
 }, 80);
+
+// ═══════════════════════════════════════════════
+//  STAKES & BUFFS SYSTEM
+// ═══════════════════════════════════════════════
+
+// ── State — all OFF by default, activated by challenge outcomes ──
+const stakes = {
+  fogEnabled:        false,
+  noSprint:          false,
+  houseTimerActive:  false,
+  houseTimerMax:     15,
+  houseTimer:        0,
+  monstersActive:    false,
+  monstersFast:      false,  // +speed multiplier
+  monstersFrequent:  false,  // shorter spawn interval
+  monsterShadows:    false,
+  aerialActive:      false,
+  aerialStrikeInterval: 18,
+  aerialStrikeTimer:    0,
+  blindfoldActive:   false,
+  blindfoldInterval: 30,
+  blindfoldTimer:    0,
+  blindfoldDuration: 6,
+  blindfoldRunning:  false,
+  blindfoldCountdown:0,
+  stillTeleportActive: false,
+  stillTimer:          0,
+  stillTeleportTime:   12,
+  lastPos:             new THREE.Vector3(),
+  houseLockout:      false,  // players locked out of all houses
+  alienInvasion:     false,  // atmosphere + extra monsters
+};
+
+// ── Player status ──
+let shieldActive  = false;
+let speedBoostTimer = 0;
+const BASE_SPEED  = 5.5;
+
+// ══════ FOG / ATMOSPHERE — toggled by stake ══════
+// Normal daytime fog stays from the original scene setup.
+// When fogEnabled stake is activated we switch to dense dark fog.
+const _normalFog = scene.fog; // save reference to original fog
+const _stakesFog = new THREE.FogExp2(0x0a0d0a, 0.022);
+
+function applyFogStake(on) {
+  if (on) {
+    scene.fog = _stakesFog;
+    scene.background = new THREE.Color(0x0a0d0a);
+    // dim lights
+    scene.children.forEach(c => {
+      if (c.isAmbientLight) c.intensity = 0.25;
+      if (c.isDirectionalLight && c.position.y > 100) { c.intensity = 0.5; c.color.setHex(0x334455); }
+    });
+  } else {
+    scene.fog = _normalFog;
+    scene.background = new THREE.Color(0x6ea8cc);
+    scene.children.forEach(c => {
+      if (c.isAmbientLight) c.intensity = 0.72;
+      if (c.isDirectionalLight && c.position.y > 100) { c.intensity = 2.1; c.color.setHex(0xfffaee); }
+    });
+  }
+}
+
+// Eerie point lights — added only when fog/alien stake is on
+const eerieLights = [];
+const eerieLightPositions = [
+  [30,-20],[-40,30],[60,60],[-60,-60],[0,-80],[80,10],[-80,-10],
+  [40,-80],[-40,80],[100,40],[-100,-40],[20,100],[-20,-100],
+];
+function addEerieLights() {
+  if (eerieLights.length) return;
+  eerieLightPositions.forEach(([lx,lz]) => {
+    const pl = new THREE.PointLight(0x33ff66, 0.6, 35);
+    pl.position.set(lx, 2, lz);
+    scene.add(pl);
+    eerieLights.push(pl);
+  });
+}
+
+// ══════ HUD HELPERS ══════
+function mkHUDDiv(css) {
+  const d = document.createElement('div');
+  d.style.cssText = css;
+  document.body.appendChild(d);
+  return d;
+}
+
+// Health bars are rendered by updateAllHealthBars() into healthBarsEl (defined later)
+
+// ── Status bar (speed boost, shield, house timer) ──
+const statusHUD = mkHUDDiv(`
+  position:fixed; top:56px; left:16px;
+  display:flex; flex-direction:column; gap:5px;
+  z-index:50; pointer-events:none; user-select:none;
+`);
+function makeStatusPill(color) {
+  const p = document.createElement('div');
+  p.style.cssText = `
+    background:rgba(8,8,14,0.82); border:1px solid ${color}44;
+    border-radius:100px; padding:5px 12px; color:${color};
+    font:600 10px/1 system-ui,sans-serif; letter-spacing:0.06em;
+    backdrop-filter:blur(10px);
+    box-shadow:0 2px 10px rgba(0,0,0,0.4), 0 0 0 1px ${color}11 inset;
+    display:none;
+  `;
+  statusHUD.appendChild(p);
+  return p;
+}
+const pillSpeed   = makeStatusPill('#ffdd00');
+const pillShield  = makeStatusPill('#44ff88');
+const pillHouse   = makeStatusPill('#44aaff');
+
+function updateStatusPills() {
+  if (speedBoostTimer > 0) {
+    pillSpeed.style.display = 'block';
+    pillSpeed.textContent = `⚡ SPEED BOOST ${speedBoostTimer.toFixed(1)}s`;
+  } else {
+    pillSpeed.style.display = 'none';
+  }
+  pillShield.style.display = shieldActive ? 'block' : 'none';
+  if (shieldActive) pillShield.textContent = '🛡️ SHIELD ACTIVE';
+  pillHouse.style.display = 'none';
+}
+
+// ── Blindfold overlay ──
+const blindfoldOverlay = mkHUDDiv(`
+  position:fixed; inset:0; background:#000;
+  z-index:180; pointer-events:none; display:none;
+  align-items:center; justify-content:center;
+`);
+blindfoldOverlay.innerHTML = `<div style="font:900 28px monospace;color:#ff4455;letter-spacing:4px;text-shadow:0 0 20px #ff4455">BLINDFOLDED</div>`;
+
+// ── Aerial strike warning flash ──
+const strikeFlash = mkHUDDiv(`
+  position:fixed; inset:0; background:rgba(255,80,0,0);
+  z-index:160; pointer-events:none;
+  transition:background 0.15s;
+`);
+
+// ── Damage flash ──
+const damageFlash = mkHUDDiv(`
+  position:fixed; inset:0; background:rgba(255,0,0,0);
+  z-index:161; pointer-events:none;
+  transition:background 0.25s;
+`);
+
+function flashDamage() {
+  damageFlash.style.background = 'rgba(255,0,0,0.55)';
+  setTimeout(() => { damageFlash.style.background = 'rgba(255,0,0,0)'; }, 300);
+}
+
+// ── Warning banner ──
+const warnBanner = mkHUDDiv(`
+  position:fixed; top:50%; left:50%; transform:translate(-50%,-50%);
+  background:rgba(8,4,6,0.92); border:1px solid rgba(255,68,85,0.5);
+  border-radius:14px; padding:16px 36px; z-index:170;
+  font:700 18px/1 system-ui,sans-serif; color:#ff4455; letter-spacing:0.12em;
+  text-align:center; pointer-events:none; display:none;
+  backdrop-filter:blur(16px);
+  box-shadow:0 0 40px rgba(255,68,85,0.15), 0 8px 32px rgba(0,0,0,0.6);
+  text-transform:uppercase;
+`);
+let warnTimer = 0;
+function showWarn(msg, duration) {
+  warnBanner.textContent = msg;
+  warnBanner.style.display = 'block';
+  warnTimer = duration || 2.5;
+}
+
+// ── Minimap "all visible" overlay dots ──
+// We'll draw extra dots inside tickMinimap patch below
+
+// ══════ MONSTERS ══════
+const monsters = [];
+const MONSTER_SPEED    = 6.2;
+const MONSTER_AGGRO_RANGE = 22;
+const MONSTER_DAMAGE_RANGE = 2.2;
+const MONSTER_SPAWN_INTERVAL = 8; // seconds
+let   monsterSpawnTimer = 3;
+const MAX_MONSTERS = 12;
+
+const MONSTER_SPAWN_RING = [ // safe ring of spawn points outside player view
+  [120,0],[- 120,0],[0,120],[0,-120],
+  [90,90],[- 90,90],[90,-90],[-90,-90],
+  [60,110],[- 60,110],[60,-110],[-60,-110],
+  [110,60],[- 110,60],[110,-60],[-110,-60],
+];
+
+function createMonster(forceClose) {
+  if (!forceClose && insideInterior) return;
+  if (monsters.length >= MAX_MONSTERS) return;
+  let sx, sz;
+  if (forceClose) {
+    // spawn visibly close (15-25 units away) so player immediately sees them
+    const angle = Math.random() * Math.PI * 2;
+    const dist = 15 + Math.random() * 10;
+    sx = player.position.x + Math.cos(angle) * dist;
+    sz = player.position.z + Math.sin(angle) * dist;
+  } else {
+    const candidates = MONSTER_SPAWN_RING.filter(([cx,cz]) => {
+      return Math.hypot(cx - player.position.x, cz - player.position.z) > 40;
+    });
+    if (!candidates.length) return;
+    [sx, sz] = candidates[Math.floor(Math.random() * candidates.length)];
+  }
+
+  // Monster body — dark shadow-like silhouette
+  const g = new THREE.Group();
+
+  // Body — dark purple silhouette, visible against ground
+  const bodyMat = new THREE.MeshLambertMaterial({ color: 0x2a0033, emissive: 0x550066, emissiveIntensity: 1.2 });
+  const body = new THREE.Mesh(new THREE.BoxGeometry(1.0, 1.6, 0.6), bodyMat);
+  body.position.y = 1.2;
+  g.add(body);
+
+  // Head
+  const head = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.75, 0.65), bodyMat);
+  head.position.y = 2.4;
+  g.add(head);
+
+  // Eyes — glowing red
+  const eyeMat = new THREE.MeshBasicMaterial({ color: 0xff0000 });
+  [-0.18, 0.18].forEach(ox => {
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.1, 6, 6), eyeMat);
+    eye.position.set(ox, 2.42, 0.33);
+    g.add(eye);
+  });
+
+  // Shadow projected on ground
+  const shadowMat = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.55 });
+  const shadow = new THREE.Mesh(new THREE.CircleGeometry(0.9, 12), shadowMat);
+  shadow.scale.z = 0.6;
+  shadow.rotation.x = -Math.PI / 2;
+  shadow.position.y = 0.02;
+  g.add(shadow);
+
+  g.position.set(sx, 0, sz);
+  scene.add(g);
+
+  const m = { group: g, x: sx, z: sz, hp: 2, attackCooldown: 0, alertTimer: 0 };
+  monsters.push(m);
+}
+
+// Ambient monster sound emitter (visual only — we can't play audio without assets)
+// Instead we flash the screen slightly when a monster is very close
+
+function tickMonsters(dt) {
+  if (!stakes.monstersActive && !stakes.alienInvasion) {
+    // clear any stragglers if stake was removed
+    if (monsters.length) {
+      monsters.forEach(m => scene.remove(m.group));
+      monsters.length = 0;
+    }
+    return;
+  }
+
+  const spawnInterval = stakes.monstersFrequent ? MONSTER_SPAWN_INTERVAL * 0.45 : MONSTER_SPAWN_INTERVAL;
+  monsterSpawnTimer -= dt;
+  if (monsterSpawnTimer <= 0) {
+    monsterSpawnTimer = spawnInterval;
+    createMonster();
+    if (stakes.monstersFrequent && Math.random() < 0.6) createMonster();
+    else if (Math.random() < 0.25) createMonster();
+  }
+
+  const spdMult = stakes.monstersFast ? 1.7 : 1.0;
+  const aggroRange = stakes.monstersFrequent ? MONSTER_AGGRO_RANGE * 1.5 : MONSTER_AGGRO_RANGE;
+
+  for (let i = monsters.length - 1; i >= 0; i--) {
+    const m = monsters[i];
+    m.attackCooldown = Math.max(0, m.attackCooldown - dt);
+
+    const dx = player.position.x - m.x;
+    const dz = player.position.z - m.z;
+    const dist = Math.hypot(dx, dz);
+
+    if (dist < aggroRange && !insideInterior) {
+      const spd = MONSTER_SPEED * spdMult * (dist < 10 ? 1.4 : 1.0);
+      const nx = dx / dist, nz = dz / dist;
+      m.x += nx * spd * dt;
+      m.z += nz * spd * dt;
+      m.group.position.set(m.x, 0, m.z);
+      m.group.rotation.y = Math.atan2(dx, dz);
+      m.alertTimer += dt;
+      m.group.position.y = Math.sin(m.alertTimer * 8) * 0.08;
+    }
+
+    if (dist < 8 && !insideInterior) {
+      const intensity = (1 - dist / 8) * 0.18;
+      strikeFlash.style.background = `rgba(80,0,80,${intensity.toFixed(2)})`;
+    }
+
+    if (dist < MONSTER_DAMAGE_RANGE && m.attackCooldown <= 0 && !insideInterior) {
+      m.attackCooldown = stakes.monstersFrequent ? 1.4 : 2.2;
+      takeDamage('monster');
+    }
+
+    if (Math.abs(m.x) > 160 || Math.abs(m.z) > 160) {
+      scene.remove(m.group);
+      monsters.splice(i, 1);
+    }
+  }
+
+  const anyClose = monsters.some(m => Math.hypot(player.position.x - m.x, player.position.z - m.z) < 8);
+  if (!anyClose) strikeFlash.style.background = 'rgba(0,0,0,0)';
+}
+
+// ══════ UFO ══════
+let ufo = null;
+// UFO states: 'hunting' → tracks player overhead, periodically fires
+//             'charging' → locked on, beam charging up
+//             'firing'   → beam firing + spawns monsters below
+//             'relocating' → briefly drifts away then resumes hunting
+
+function buildUFO() {
+  const g = new THREE.Group();
+
+  // fog:false on all UFO materials so it stays visible through alien invasion fog
+  const hullMat = new THREE.MeshBasicMaterial({ color: 0x44aaaa, fog: false });
+  const body = new THREE.Mesh(new THREE.SphereGeometry(7, 20, 10), hullMat);
+  body.scale.y = 0.2;
+  g.add(body);
+
+  // Bright rim band
+  const rimMat = new THREE.MeshBasicMaterial({ color: 0x00ffee, fog: false });
+  const rim = new THREE.Mesh(new THREE.SphereGeometry(7.2, 20, 4, 0, Math.PI*2, Math.PI*0.45, Math.PI*0.1), rimMat);
+  rim.scale.y = 0.2;
+  g.add(rim);
+
+  // Dome — always glowing cyan
+  const domeMat = new THREE.MeshBasicMaterial({ color: 0x88ffee, transparent: true, opacity: 0.85, fog: false });
+  const dome = new THREE.Mesh(new THREE.SphereGeometry(3.2, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), domeMat);
+  dome.position.y = 0.9;
+  g.add(dome);
+
+  // Spinning light ring under saucer
+  const ringGroup = new THREE.Group();
+  const bulbColors = [0x00ffcc, 0xff3300, 0xffee00, 0x00aaff, 0xff00cc, 0x44ff44, 0xff8800, 0x00ffff];
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2;
+    const bMat = new THREE.MeshBasicMaterial({ color: bulbColors[i], fog: false });
+    const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.6, 6, 6), bMat);
+    bulb.position.set(Math.cos(a) * 5.8, -0.8, Math.sin(a) * 5.8);
+    ringGroup.add(bulb);
+  }
+  g.add(ringGroup);
+
+  // Underside glow light — strong so it lights the ground beneath
+  const ufoLight = new THREE.PointLight(0x00ffaa, 6, 100);
+  ufoLight.position.y = -4;
+  g.add(ufoLight);
+
+  // Beam mesh
+  const beamMat = new THREE.MeshBasicMaterial({ color: 0x00ffaa, transparent: true, opacity: 0, side: THREE.DoubleSide, fog: false });
+  const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.8, 6, 1, 14, 1, true), beamMat);
+  g.add(beam);
+
+  // spawn offset from player so it's visible in the third-person camera immediately
+  g.position.set(player.position.x + 20, 22, player.position.z + 20);
+  scene.add(g);
+
+  ufo = {
+    group: g, ringGroup, beam, beamMat, light: ufoLight,
+    state: 'hunting',
+    stateTimer: 5 + Math.random() * 3,
+    monsterSpawnTimer: 6,
+    shootTimer: 3 + Math.random() * 2,  // seconds until next projectile shot
+    projectiles: [],                     // active plasma bolts
+  };
+}
+
+function removeUFO() {
+  if (!ufo) return;
+  ufo.projectiles.forEach(b => scene.remove(b.mesh));
+  scene.remove(ufo.group);
+  ufo = null;
+}
+
+function tickUFO(dt) {
+  if (!ufo) return;
+  const g = ufo.group;
+
+  // Always bob gently
+  g.position.y = 22 + Math.sin(Date.now() * 0.0009) * 2;
+
+  // Ring always spins — faster when firing
+  ufo.ringGroup.rotation.y += dt * (ufo.state === 'firing' ? 4.0 : 1.6);
+
+  ufo.stateTimer -= dt;
+  ufo.monsterSpawnTimer -= dt;
+
+  // UFO plasma bolt shooting — fires at player regardless of UFO state
+  ufo.shootTimer -= dt;
+  if (ufo.shootTimer <= 0) {
+    ufo.shootTimer = 2.5 + Math.random() * 1.5;
+    // Large bright bolt so it's clearly visible descending from height
+    const boltMat = new THREE.MeshBasicMaterial({ color: 0xff2200, fog: false });
+    const boltMesh = new THREE.Mesh(new THREE.SphereGeometry(1.0, 8, 8), boltMat);
+    // Spawn at bottom of UFO, not center
+    boltMesh.position.set(g.position.x, g.position.y - 6, g.position.z);
+    scene.add(boltMesh);
+    // Aim directly at player ground position — pure downward component dominates
+    const tx = player.position.x, tz = player.position.z, ty = 1.5;
+    const dx = tx - boltMesh.position.x, dy = ty - boltMesh.position.y, dz = tz - boltMesh.position.z;
+    const len = Math.sqrt(dx*dx + dy*dy + dz*dz) || 1;
+    const BOLT_SPEED = 22;
+    ufo.projectiles.push({
+      mesh: boltMesh,
+      vx: (dx / len) * BOLT_SPEED,
+      vy: (dy / len) * BOLT_SPEED,
+      vz: (dz / len) * BOLT_SPEED,
+      life: 4.0,
+    });
+  }
+  // Tick existing plasma bolts — homing: re-steer toward player each frame
+  for (let i = ufo.projectiles.length - 1; i >= 0; i--) {
+    const b = ufo.projectiles[i];
+    b.life -= dt;
+
+    // Gently steer toward current player position (homing factor)
+    const BOLT_SPEED = 22;
+    const HOMING = 4.0; // how aggressively it steers (units/s²)
+    const tdx = player.position.x - b.mesh.position.x;
+    const tdy = 1.5 - b.mesh.position.y;
+    const tdz = player.position.z - b.mesh.position.z;
+    const tlen = Math.sqrt(tdx*tdx + tdy*tdy + tdz*tdz) || 1;
+    b.vx += (tdx / tlen) * BOLT_SPEED * HOMING * dt;
+    b.vy += (tdy / tlen) * BOLT_SPEED * HOMING * dt;
+    b.vz += (tdz / tlen) * BOLT_SPEED * HOMING * dt;
+    // Clamp to max speed
+    const spd = Math.sqrt(b.vx*b.vx + b.vy*b.vy + b.vz*b.vz);
+    if (spd > BOLT_SPEED) { b.vx *= BOLT_SPEED/spd; b.vy *= BOLT_SPEED/spd; b.vz *= BOLT_SPEED/spd; }
+
+    b.mesh.position.x += b.vx * dt;
+    b.mesh.position.y += b.vy * dt;
+    b.mesh.position.z += b.vz * dt;
+
+    // Flicker red/orange
+    b.mesh.material.color.setHex((Math.sin(Date.now() * 0.03 + i) > 0) ? 0xff2200 : 0xff8800);
+
+    // Hit: within 3 units horizontally when bolt is at player height (0–4), or full 3D within 2.5
+    const hdist = Math.hypot(b.mesh.position.x - player.position.x, b.mesh.position.z - player.position.z);
+    const hit = (b.mesh.position.y >= -1 && b.mesh.position.y <= 4 && hdist < 3.0)
+             || Math.hypot(hdist, b.mesh.position.y - 1.5) < 2.5;
+    if (hit && !insideInterior) {
+      takeDamage('aerial');
+      scene.remove(b.mesh);
+      ufo.projectiles.splice(i, 1);
+    } else if (b.life <= 0 || b.mesh.position.y < -4) {
+      scene.remove(b.mesh);
+      ufo.projectiles.splice(i, 1);
+    }
+  }
+
+  // Periodically drop a monster below the UFO regardless of state
+  if (ufo.monsterSpawnTimer <= 0) {
+    ufo.monsterSpawnTimer = 14 + Math.random() * 8;
+    // spawn right below UFO so player sees it drop in
+    if (monsters.length < MAX_MONSTERS) {
+      const g2 = new THREE.Group();
+      const bMat = new THREE.MeshLambertMaterial({ color: 0x2a0033, emissive: 0x550066, emissiveIntensity: 1.2 });
+      const body2 = new THREE.Mesh(new THREE.BoxGeometry(1.0, 1.6, 0.6), bMat);
+      body2.position.y = 1.2; g2.add(body2);
+      const head2 = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.75, 0.65), bMat);
+      head2.position.y = 2.4; g2.add(head2);
+      const eyeMat2 = new THREE.MeshBasicMaterial({ color: 0xff0000 });
+      [-0.18, 0.18].forEach(ox => {
+        const eye = new THREE.Mesh(new THREE.SphereGeometry(0.1, 6, 6), eyeMat2);
+        eye.position.set(ox, 2.42, 0.33); g2.add(eye);
+      });
+      g2.position.set(g.position.x + (Math.random()-0.5)*10, 0, g.position.z + (Math.random()-0.5)*10);
+      scene.add(g2);
+      monsters.push({ group: g2, x: g2.position.x, z: g2.position.z, hp: 2, attackCooldown: 0, alertTimer: 0 });
+    }
+  }
+
+  if (ufo.state === 'hunting') {
+    // Smoothly track above player, slightly offset so it feels like it's circling
+    const wobbleX = Math.sin(Date.now() * 0.0004) * 18;
+    const wobbleZ = Math.cos(Date.now() * 0.0003) * 18;
+    const tx = player.position.x + wobbleX;
+    const tz = player.position.z + wobbleZ;
+    const dx = tx - g.position.x, dz = tz - g.position.z;
+    const dist = Math.hypot(dx, dz);
+    const spd = 16;
+    if (dist > 2) {
+      g.position.x += (dx / dist) * Math.min(spd * dt, dist);
+      g.position.z += (dz / dist) * Math.min(spd * dt, dist);
+      g.rotation.y = Math.atan2(dx, dz);
+    }
+    ufo.beamMat.opacity = 0;
+    ufo.light.intensity = 1.5 + Math.sin(Date.now() * 0.003) * 0.5;
+    ufo.light.color.setHex(0x00ffaa);
+
+    if (ufo.stateTimer <= 0) {
+      // Lock on directly above player and start charging
+      ufo.state = 'charging';
+      ufo.stateTimer = 2.2;
+      // Queue the ground warning circle now so player has time to react
+      _ufoFireX = player.position.x;
+      _ufoFireZ = player.position.z;
+      _spawnUFOWarning(_ufoFireX, _ufoFireZ);
+    }
+
+  } else if (ufo.state === 'charging') {
+    // Move directly above fire point
+    const dx = _ufoFireX - g.position.x, dz = _ufoFireZ - g.position.z;
+    const dist = Math.hypot(dx, dz);
+    if (dist > 1) {
+      g.position.x += (dx / dist) * Math.min(22 * dt, dist);
+      g.position.z += (dz / dist) * Math.min(22 * dt, dist);
+    }
+    // Charge pulse — beam glows orange-red
+    const pulse = (Math.sin(Date.now() * 0.015) + 1) * 0.5;
+    ufo.beamMat.color.setHex(0xff6600);
+    const beamH = g.position.y;
+    ufo.beam.scale.y = beamH;
+    ufo.beam.position.y = -beamH / 2;
+    ufo.beamMat.opacity = pulse * 0.3;
+    ufo.light.intensity = 3 + pulse * 5;
+    ufo.light.color.setHex(0xff6600);
+
+    if (ufo.stateTimer <= 0) {
+      ufo.state = 'firing';
+      ufo.stateTimer = 1.8;
+    }
+
+  } else if (ufo.state === 'firing') {
+    // Full beam — bright green/white
+    const beamH = g.position.y;
+    ufo.beam.scale.y = beamH;
+    ufo.beam.position.y = -beamH / 2;
+    ufo.beamMat.opacity = 0.6 + Math.sin(Date.now() * 0.04) * 0.2;
+    ufo.beamMat.color.setHex(0x00ffcc);
+    ufo.light.intensity = 12 + Math.sin(Date.now() * 0.025) * 4;
+    ufo.light.color.setHex(0x00ffcc);
+
+    if (ufo.stateTimer <= 0) {
+      // Beam done — trigger the ground explosion
+      ufo.beamMat.opacity = 0;
+      ufo.light.intensity = 0;
+      _detonateUFOStrike(_ufoFireX, _ufoFireZ);
+      ufo.state = 'relocating';
+      ufo.stateTimer = 3.0 + Math.random() * 2;
+    }
+
+  } else if (ufo.state === 'relocating') {
+    // Drift away from player briefly then resume hunt
+    const dx = g.position.x - player.position.x;
+    const dz = g.position.z - player.position.z;
+    const dist = Math.hypot(dx, dz);
+    if (dist < 40) {
+      g.position.x += (dx / (dist || 1)) * 12 * dt;
+      g.position.z += (dz / (dist || 1)) * 12 * dt;
+    }
+    ufo.beamMat.opacity = 0;
+    ufo.light.intensity = Math.max(0, ufo.light.intensity - dt * 8);
+    if (ufo.stateTimer <= 0) {
+      ufo.state = 'hunting';
+      ufo.stateTimer = 5 + Math.random() * 5;
+    }
+  }
+}
+
+// UFO strike helpers — separate from the generic aerial strike pool
+let _ufoFireX = 0, _ufoFireZ = 0;
+let _ufoWarnMesh = null;
+
+function _spawnUFOWarning(sx, sz) {
+  if (_ufoWarnMesh) scene.remove(_ufoWarnMesh);
+  const mat = new THREE.MeshBasicMaterial({ color: 0xff2200, transparent: true, opacity: 0.5, side: THREE.DoubleSide });
+  _ufoWarnMesh = new THREE.Mesh(new THREE.CircleGeometry(7, 24), mat);
+  _ufoWarnMesh.rotation.x = -Math.PI / 2;
+  _ufoWarnMesh.position.set(sx, 0.4, sz);
+  scene.add(_ufoWarnMesh);
+  // Pulse the warning
+  _ufoWarnMesh._pulseT = 0;
+}
+
+function _detonateUFOStrike(sx, sz) {
+  if (_ufoWarnMesh) { scene.remove(_ufoWarnMesh); _ufoWarnMesh = null; }
+  const dist = Math.hypot(player.position.x - sx, player.position.z - sz);
+  if (dist < 7 && !insideInterior) takeDamage('aerial');
+
+  // Explosion flash
+  const expMat = new THREE.MeshBasicMaterial({ color: 0x00ff88, transparent: true, opacity: 0.9, side: THREE.DoubleSide });
+  const expMesh = new THREE.Mesh(new THREE.CircleGeometry(8, 24), expMat);
+  expMesh.rotation.x = -Math.PI / 2;
+  expMesh.position.set(sx, 0.5, sz);
+  scene.add(expMesh);
+  let t = 0.7;
+  const fade = setInterval(() => {
+    t -= 0.05;
+    expMesh.material.opacity = Math.max(0, t / 0.7) * 0.9;
+    if (t <= 0) { scene.remove(expMesh); clearInterval(fade); }
+  }, 50);
+}
+
+// Pulse the UFO warning circle each frame (called in tickAerialStrikes area)
+function tickUFOWarning(dt) {
+  if (!_ufoWarnMesh) return;
+  _ufoWarnMesh._pulseT = (_ufoWarnMesh._pulseT || 0) + dt;
+  const p = (Math.sin(_ufoWarnMesh._pulseT * 14) + 1) * 0.5;
+  _ufoWarnMesh.material.opacity = 0.25 + p * 0.55;
+  _ufoWarnMesh.material.color.setHex(p > 0.7 ? 0xff6600 : 0xff2200);
+}
+
+// Standalone aerial strike (no UFO — used by the generic aerial strikes stake)
+const activeStrikes = [];
+function launchAerialStrike() {
+  const angle = Math.random() * Math.PI * 2;
+  const range = 10 + Math.random() * 30;
+  const sx = player.position.x + Math.cos(angle) * range;
+  const sz = player.position.z + Math.sin(angle) * range;
+  const warnMat = new THREE.MeshBasicMaterial({ color: 0xff2200, transparent: true, opacity: 0.45, side: THREE.DoubleSide });
+  const warnMesh = new THREE.Mesh(new THREE.CircleGeometry(6, 20), warnMat);
+  warnMesh.rotation.x = -Math.PI / 2;
+  warnMesh.position.set(sx, 0.35, sz);
+  scene.add(warnMesh);
+  activeStrikes.push({ x: sx, z: sz, warningMesh: warnMesh, timer: 2.5 });
+}
+
+function tickAerialStrikes(dt) {
+  tickUFOWarning(dt);
+  // Standalone aerial strikes only fire when UFO isn't active
+  if (!stakes.aerialActive) return;
+  stakes.aerialStrikeTimer -= dt;
+  if (stakes.aerialStrikeTimer <= 0) {
+    stakes.aerialStrikeTimer = stakes.aerialStrikeInterval;
+    launchAerialStrike();
+    if (Math.random() < 0.4) launchAerialStrike();
+  }
+
+  for (let i = activeStrikes.length - 1; i >= 0; i--) {
+    const s = activeStrikes[i];
+    s.timer -= dt;
+
+    // pulse warning
+    const pulse = Math.sin(s.timer * 12) * 0.5 + 0.5;
+    s.warningMesh.material.opacity = 0.2 + pulse * 0.5;
+    s.warningMesh.material.color.setHex(s.timer < 0.8 ? 0xff6600 : 0xff2200);
+
+    if (s.timer <= 0) {
+      scene.remove(s.warningMesh);
+      activeStrikes.splice(i, 1);
+
+      // check if player is in blast radius
+      const dist = Math.hypot(player.position.x - s.x, player.position.z - s.z);
+      if (dist < 7 && !insideInterior) {
+        takeDamage('aerial');
+      }
+
+      // visual explosion — bright flash mesh that fades
+      const expMat = new THREE.MeshBasicMaterial({ color: 0xff8800, transparent: true, opacity: 0.8, side: THREE.DoubleSide });
+      const expMesh = new THREE.Mesh(new THREE.CircleGeometry(7, 20), expMat);
+      expMesh.rotation.x = -Math.PI / 2;
+      expMesh.position.set(s.x, 0.4, s.z);
+      scene.add(expMesh);
+      let expTimer = 0.6;
+      const fadeExp = setInterval(() => {
+        expTimer -= 0.05;
+        expMesh.material.opacity = Math.max(0, expTimer / 0.6) * 0.8;
+        if (expTimer <= 0) { scene.remove(expMesh); clearInterval(fadeExp); }
+      }, 50);
+    }
+  }
+}
+
+// ══════ DAMAGE & LIVES ══════
+function takeDamage(source) {
+  if (shieldActive) {
+    shieldActive = false;
+    updateStatusPills();
+    showWarn('🛡️ SHIELD BLOCKED!', 1.5);
+    flashDamage();
+    return;
+  }
+  if (mapPlayerLives['You'] === undefined) mapPlayerLives['You'] = MAP_MAX_LIVES;
+  mapPlayerLives['You'] = Math.max(0, mapPlayerLives['You'] - 1);
+  flashDamage();
+  updateAllHealthBars();
+
+  if (mapPlayerLives['You'] <= 0) {
+    showWarn('💀 YOU ARE ELIMINATED', 99);
+    if (inventory.extraLife > 0) {
+      inventory.extraLife--;
+      updateItemHUD();
+      mapPlayerLives['You'] = 1;
+      setTimeout(() => {
+        showWarn('❤️ EXTRA LIFE USED — RESPAWNED', 2.5);
+        updateAllHealthBars();
+        warnTimer = 2.5;
+        randomTeleport();
+      }, 1200);
+    }
+  } else {
+    const msgs = { monster:'⚠️ MONSTER HIT!', aerial:'💥 AERIAL STRIKE!' };
+    showWarn(msgs[source] || '⚠️ HIT!', 1.8);
+  }
+}
+
+// ══════ RANDOM TELEPORT ══════
+const TELEPORT_SPOTS = [
+  [30,-30],[-30,-30],[30,30],[-30,30],
+  [70,-20],[-70,-20],[70,20],[-70,20],
+  [0,-70],[0,70],[50,-80],[-50,-80],
+  [50,80],[-50,80],[90,-70],[-90,70],
+];
+function randomTeleport() {
+  if (insideInterior) exitInterior();
+  const [tx, tz] = TELEPORT_SPOTS[Math.floor(Math.random() * TELEPORT_SPOTS.length)];
+  player.position.set(tx, 0, tz);
+  showWarn('⚡ TELEPORTED!', 1.5);
+}
+
+// ══════ HOUSE LOCKOUT (kicked after 15s) ══════
+function tickHouseTimer(dt) {
+  if (!stakes.houseTimerActive || !insideInterior) {
+    stakes.houseTimer = 0;
+    return;
+  }
+  stakes.houseTimer += dt;
+  if (stakes.houseTimer >= stakes.houseTimerMax) {
+    stakes.houseTimer = 0;
+    showWarn('🚪 KICKED OUT!', 2);
+    interiorCooldown = 0;
+    exitInterior();
+  }
+}
+
+
+// ══════ BLINDFOLD SYSTEM ══════
+function tickBlindfold(dt) {
+  if (!stakes.blindfoldActive) {
+    if (stakes.blindfoldRunning) {
+      blindfoldOverlay.style.display = 'none';
+      stakes.blindfoldRunning = false;
+    }
+    return;
+  }
+  if (stakes.blindfoldRunning) {
+    stakes.blindfoldCountdown -= dt;
+    if (stakes.blindfoldCountdown <= 0) {
+      stakes.blindfoldRunning = false;
+      blindfoldOverlay.style.display = 'none';
+      stakes.blindfoldTimer = stakes.blindfoldInterval + Math.random() * 20;
+    }
+  } else {
+    stakes.blindfoldTimer -= dt;
+    if (stakes.blindfoldTimer <= 0) {
+      stakes.blindfoldRunning = true;
+      stakes.blindfoldCountdown = stakes.blindfoldDuration;
+      blindfoldOverlay.style.display = 'flex';
+    }
+  }
+}
+
+// ══════ STAY-STILL TELEPORT ══════
+let _stillInitialized = false;
+function tickStillTeleport(dt) {
+  if (!stakes.stillTeleportActive) {
+    stakes.stillTimer = 0;
+    return;
+  }
+  if (!_stillInitialized) {
+    stakes.lastPos.copy(player.position);
+    _stillInitialized = true;
+    return;
+  }
+  const dx = player.position.x - stakes.lastPos.x;
+  const dz = player.position.z - stakes.lastPos.z;
+  if (Math.hypot(dx, dz) > 0.5) {
+    stakes.stillTimer = 0;
+    stakes.lastPos.copy(player.position);
+  } else {
+    stakes.stillTimer += dt;
+    if (stakes.stillTimer >= stakes.stillTeleportTime) {
+      stakes.stillTimer = 0;
+      stakes.lastPos.copy(player.position);
+      randomTeleport();
+    }
+  }
+}
+
+// ══════ INVINCIBLE HOUSE BUFF ══════
+// Randomly makes a random house "safe" for 20s — shown as a glowing aura
+const invincibleHouseMarkers = [];
+let invincibleHousePulseT = 0;
+
+function activateInvincibleHouse() {
+  // Pick a random spot that represents a "house" from colliders
+  const houseCols = colliders.filter(c => {
+    const w = c.maxX - c.minX, d = c.maxZ - c.minZ;
+    return w > 5 && w < 40 && d > 5 && d < 40 && !c.interior;
+  });
+  if (!houseCols.length) return;
+  const col = houseCols[Math.floor(Math.random() * houseCols.length)];
+  const cx = (col.minX + col.maxX) / 2;
+  const cz = (col.minZ + col.maxZ) / 2;
+  const w  = col.maxX - col.minX + 2;
+  const d  = col.maxZ - col.minZ + 2;
+
+  const mat = new THREE.MeshBasicMaterial({ color: 0x44ff88, transparent: true, opacity: 0.22, side: THREE.DoubleSide });
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, d), mat);
+  mesh.rotation.x = -Math.PI / 2;
+  mesh.position.set(cx, 0.5, cz);
+  scene.add(mesh);
+  invincibleHouseMarkers.push({ mesh, cx, cz, timer: 20 });
+  stakes.invincibleHouseActive = true;
+  showWarn('🏠 A HOUSE IS NOW SAFE!', 2.5);
+}
+
+function tickInvincibleHouses(dt) {
+  invincibleHousePulseT += dt;
+  for (let i = invincibleHouseMarkers.length - 1; i >= 0; i--) {
+    const h = invincibleHouseMarkers[i];
+    h.timer -= dt;
+    h.mesh.material.opacity = 0.12 + Math.sin(invincibleHousePulseT * 3) * 0.1;
+    if (h.timer <= 0) {
+      scene.remove(h.mesh);
+      invincibleHouseMarkers.splice(i, 1);
+    }
+  }
+  // random activation every ~45s
+  stakes.invincibleHouseTimer -= dt;
+  if (stakes.invincibleHouseTimer <= 0) {
+    stakes.invincibleHouseTimer = 40 + Math.random() * 30;
+    activateInvincibleHouse();
+  }
+}
+stakes.invincibleHouseTimer = 30; // first one in 30s
+
+// ══════ ALL PLAYERS VISIBLE BUFF ══════
+// Every ~60s, all player positions are briefly shown on minimap
+let allVisibleTimer  = 0;
+const ALL_VISIBLE_INTERVAL = 55;
+const ALL_VISIBLE_DURATION = 12;
+let allVisibleActive = false;
+let allVisibleCountdown = 0;
+// Fake "other player" positions for demo (would be real player data in multiplayer)
+const fakePlayerPositions = [
+  { x: -50, z: 40, color: '#ff8844' },
+  { x: 70,  z: -60, color: '#44aaff' },
+  { x: -20, z: -90, color: '#ffdd00' },
+];
+
+function tickAllVisible(dt) {
+  if (allVisibleActive) {
+    allVisibleCountdown -= dt;
+    if (allVisibleCountdown <= 0) {
+      allVisibleActive = false;
+      allVisibleTimer = ALL_VISIBLE_INTERVAL;
+    }
+  } else {
+    allVisibleTimer -= dt;
+    if (allVisibleTimer <= 0) {
+      allVisibleActive = true;
+      allVisibleCountdown = ALL_VISIBLE_DURATION;
+      showWarn('👁️ ALL PLAYERS REVEALED!', 2.5);
+    }
+  }
+}
+allVisibleTimer = ALL_VISIBLE_INTERVAL;
+
+// Patch minimap tickMinimap to also draw monster blips + all-visible dots
+const _origTickMinimap = window.tickMinimap;
+window.tickMinimap = function() {
+  _origTickMinimap();
+  // minimap coord helpers (re-derived since they're scoped inside the minimap IIFE)
+  const SIZE  = 180, WORLD = 260, SCALE = SIZE / WORLD;
+  const wx2 = x => (x + WORLD / 2) * SCALE;
+  const wz2 = z => (z + WORLD / 2) * SCALE;
+
+  // Find the foreground canvas (second child of the minimap wrap)
+  const wrap   = document.querySelector('div[style*="bottom:12px"][style*="left:12px"]');
+  if (!wrap) return;
+  const fgCv   = wrap.children[1];
+  if (!fgCv) return;
+  const fgCtx2 = fgCv.getContext('2d');
+
+  // Monster blips — red triangles
+  monsters.forEach(m => {
+    const px = wx2(m.x), pz = wz2(m.z);
+    fgCtx2.save();
+    fgCtx2.translate(px, pz);
+    fgCtx2.beginPath();
+    fgCtx2.moveTo(0, -5); fgCtx2.lineTo(3, 3); fgCtx2.lineTo(-3, 3);
+    fgCtx2.closePath();
+    fgCtx2.fillStyle = '#ff3333';
+    fgCtx2.globalAlpha = 0.75;
+    fgCtx2.fill();
+    fgCtx2.restore();
+  });
+
+  // Invincible house markers — green squares
+  invincibleHouseMarkers.forEach(h => {
+    const px = wx2(h.cx), pz = wz2(h.cz);
+    fgCtx2.beginPath();
+    fgCtx2.rect(px - 5, pz - 5, 10, 10);
+    fgCtx2.strokeStyle = '#44ff88';
+    fgCtx2.globalAlpha = 0.7;
+    fgCtx2.lineWidth = 1.5;
+    fgCtx2.stroke();
+    fgCtx2.globalAlpha = 1;
+  });
+
+  // All-visible: other player dots
+  if (allVisibleActive) {
+    fakePlayerPositions.forEach(fp => {
+      const px = wx2(fp.x), pz = wz2(fp.z);
+      fgCtx2.beginPath();
+      fgCtx2.arc(px, pz, 4, 0, Math.PI * 2);
+      fgCtx2.fillStyle = fp.color;
+      fgCtx2.globalAlpha = 0.9;
+      fgCtx2.fill();
+      fgCtx2.beginPath();
+      fgCtx2.arc(px, pz, 5, 0, Math.PI * 2);
+      fgCtx2.strokeStyle = '#ffffff';
+      fgCtx2.lineWidth = 1;
+      fgCtx2.stroke();
+      fgCtx2.globalAlpha = 1;
+    });
+  }
+};
+
+// ══════ ITEM USE — PATCH ITEM HUD TO USE ON CLICK ══════
+function useItem(type) {
+  if (inventory[type] <= 0) return;
+  inventory[type]--;
+  updateItemHUD();
+
+  switch(type) {
+    case 'houseCard': {
+      // Spawn shelter 5 units in front of the player (based on camera yaw)
+      const shelterDist = 5;
+      const sx = player.position.x + Math.sin(yaw) * shelterDist;
+      const sz = player.position.z + Math.cos(yaw) * shelterDist;
+      const mat = new THREE.MeshLambertMaterial({ color: 0x334466, emissive: 0x112244, emissiveIntensity: 0.5 });
+      const pieces = [];
+      function addPiece(geo, x, y, z, ry) {
+        const m = new THREE.Mesh(geo, mat.clone());
+        m.position.set(x, y, z);
+        if (ry) m.rotation.y = ry;
+        m.castShadow = true;
+        scene.add(m);
+        pieces.push(m);
+      }
+      // back wall
+      addPiece(new THREE.BoxGeometry(6, 4, 0.4), sx,          2, sz - 3, 0);
+      // left wall
+      addPiece(new THREE.BoxGeometry(6, 4, 0.4), sx - 3,      2, sz,     Math.PI / 2);
+      // right wall
+      addPiece(new THREE.BoxGeometry(6, 4, 0.4), sx + 3,      2, sz,     Math.PI / 2);
+      // front wall — two half-panels with a door gap (1.2 wide each, gap of 1.6 in middle)
+      addPiece(new THREE.BoxGeometry(2.2, 4, 0.4), sx - 1.9,  2, sz + 3, 0);
+      addPiece(new THREE.BoxGeometry(2.2, 4, 0.4), sx + 1.9,  2, sz + 3, 0);
+      // door lintel
+      addPiece(new THREE.BoxGeometry(1.6, 0.6, 0.4), sx,      3.7, sz + 3, 0);
+      // roof
+      addPiece(new THREE.BoxGeometry(6.4, 0.3, 6.4), sx,      4.15, sz,   0);
+      // glow floor
+      const glowMat = new THREE.MeshBasicMaterial({ color: 0x44aaff, transparent: true, opacity: 0.25, side: THREE.DoubleSide });
+      const glow = new THREE.Mesh(new THREE.CircleGeometry(3.5, 24), glowMat);
+      glow.rotation.x = -Math.PI / 2;
+      glow.position.set(sx, 0.05, sz);
+      scene.add(glow);
+      pieces.push(glow);
+      showPickupToast('🏠 Shelter placed!');
+      if (typeof window.matchLog === 'function') {
+        const _pn = (() => { try { return JSON.parse(localStorage.getItem('mapState')||'{}').playerName||'You'; } catch(e){return 'You';} })();
+        window.matchLog(`🏠 ${_pn} deployed a temporary shelter!`, '#44aaff');
+      }
+      // remove after 30s
+      setTimeout(() => { pieces.forEach(p => scene.remove(p)); }, 30000);
+      break;
+    }
+    case 'extraLife':
+      mapPlayerLives['You'] = Math.min((mapPlayerLives['You'] ?? MAP_MAX_LIVES) + 1, MAP_MAX_LIVES);
+      updateAllHealthBars();
+      showPickupToast('+1 Life!');
+      break;
+    case 'speedBoots':
+      speedBoostTimer = 20;
+      showPickupToast('Speed Boost — 20s!');
+      break;
+    case 'shield':
+      shieldActive = true;
+      updateStatusPills();
+      showPickupToast('Shield Active!');
+      break;
+  }
+}
+
+// Rebuild item HUD with click handlers
+function updateItemHUDWithUse() {
+  itemHUD.innerHTML = '';
+  Object.entries(inventory).forEach(([type, count], idx) => {
+    const div = document.createElement('div');
+    const active = count > 0;
+    div.style.cssText = `
+      border:1px solid ${active ? 'rgba(77,255,180,0.28)' : 'rgba(255,255,255,0.07)'};
+      border-radius:10px; padding:7px 12px 6px; text-align:center; min-width:62px;
+      font:600 10px/1 system-ui,sans-serif; color:${active ? 'rgba(255,255,255,0.9)' : 'rgba(255,255,255,0.25)'};
+      background:${active ? 'rgba(77,255,180,0.05)' : 'rgba(0,0,0,0.15)'};
+      cursor:${active ? 'pointer' : 'default'};
+      transition:border-color 0.15s, background 0.15s, transform 0.1s;
+      pointer-events:${active ? 'auto' : 'none'};
+      position:relative;
+    `;
+    div.innerHTML = `
+      <div style="font-size:18px;line-height:1.2;margin-bottom:4px;filter:${active?'none':'grayscale(1) opacity(0.3)'}">${HUD_ICONS[type]}</div>
+      <div style="font-size:9px;letter-spacing:0.06em;text-transform:uppercase;opacity:${active?'0.7':'0.3'}">${ITEM_DEFS[type].label}</div>
+      <div style="color:${active?'#4dffb4':'rgba(255,255,255,0.2)'};font-size:12px;font-weight:700;margin-top:3px">x${count}</div>
+      <div style="position:absolute;bottom:4px;right:5px;font-size:8px;color:rgba(255,255,255,0.25);font-variant-numeric:tabular-nums">${idx+1}</div>
+    `;
+    if (active) {
+      div.addEventListener('click', () => { useItem(type); updateItemHUDWithUse(); });
+      div.addEventListener('mouseenter', () => {
+        div.style.borderColor = 'rgba(77,255,180,0.7)';
+        div.style.background = 'rgba(77,255,180,0.1)';
+        div.style.transform = 'translateY(-2px)';
+      });
+      div.addEventListener('mouseleave', () => {
+        div.style.borderColor = 'rgba(77,255,180,0.28)';
+        div.style.background = 'rgba(77,255,180,0.05)';
+        div.style.transform = 'translateY(0)';
+      });
+    }
+    itemHUD.appendChild(div);
+  });
+}
+
+// Keyboard shortcut: 1-4 to use items
+const _itemKeys = ['Digit1','Digit2','Digit3','Digit4'];
+const _itemOrder = ['houseCard','extraLife','speedBoots','shield'];
+document.addEventListener('keydown', e => {
+  const idx = _itemKeys.indexOf(e.code);
+  if (idx >= 0 && !e.repeat) useItem(_itemOrder[idx]);
+});
+
+// Override the original updateItemHUD
+window.updateItemHUD = updateItemHUDWithUse;
+updateItemHUDWithUse();
+
+// Alias so extraLife use path refreshes the HP panel
+window.updateLivesHUD = function() { updateAllHealthBars(); };
+
+// ══════ PATCH ANIMATE — speed boost + no sprint + warn tick ══════
+const _origAnimateRef = animate;
+// We inject into the setInterval-based tick instead of patching animate directly
+const _stakesTick = { last: 0 };
+const _stakesTickInterval = setInterval(() => {
+  const now3 = performance.now();
+  if (!_stakesTick.last) _stakesTick.last = now3;
+  const dt3 = Math.min((now3 - _stakesTick.last) / 1000, 0.1);
+  _stakesTick.last = now3;
+
+  // speed boost countdown
+  if (speedBoostTimer > 0) {
+    speedBoostTimer = Math.max(0, speedBoostTimer - dt3);
+  }
+
+  tickMonsters(dt3);
+  tickAerialStrikes(dt3);
+  tickUFO(dt3);
+  tickHouseTimer(dt3);
+  tickBlindfold(dt3);
+  tickStillTeleport(dt3);
+  tickInvincibleHouses(dt3);
+  tickAllVisible(dt3);
+
+  // warn banner timeout
+  if (warnTimer > 0) {
+    warnTimer -= dt3;
+    if (warnTimer <= 0) {
+      warnTimer = 0;
+      if (playerLives > 0) warnBanner.style.display = 'none';
+    }
+  }
+
+  updateStatusPills();
+}, 80);
+
+// ══════ PATCH SPEED — override spd in animate ══════
+// We monkey-patch the keys object so Shift is ignored (no sprint)
+// and inject speed boost by overriding K lookup
+const _origK = K;
+const _noSprintProxy = new Proxy(K, {
+  get(target, prop) {
+    // block sprint keys
+    if (prop === 'ShiftLeft' || prop === 'ShiftRight') return false;
+    return target[prop];
+  }
+});
+// Can't easily replace K since it's a plain object used directly in animate.
+// Instead patch the spd calculation by overriding the speed formula via a global flag.
+// We'll use a different approach: patch the animate function's closure via a trick.
+// Since animate closes over K directly, we'll flip the keys in the K object itself.
+
+// Shift keys are blocked at the keydown listener — no setInterval needed
+
+// Speed boost: inject extra velocity by temporarily increasing a multiplier
+// We'll do this by patching K so that it reports fast movement —
+// actually easiest: patch animate to use a global speedMult
+// Since we can't rewrite animate, we store it in a global and patch via keydown/up clearing.
+// The simplest reliable approach: re-declare spd logic isn't possible, so we
+// apply speed boost by moving the player an extra step in the tick.
+let _speedBoostMoveAccum = { x: 0, z: 0 };
+// Actually: patch via the interval — apply extra position delta when boost active
+const _boostMoveInterval = setInterval(() => {
+  if (speedBoostTimer <= 0) return;
+  // apply 1.8x speed — we can do this by detecting movement and adding 80% extra
+  const extraSpd = BASE_SPEED * 0.8;
+  const fwd2 = (K.KeyW||K.ArrowUp?1:0)-(K.KeyS||K.ArrowDown?1:0);
+  const str2 = (K.KeyD||K.ArrowRight?1:0)-(K.KeyA||K.ArrowLeft?1:0);
+  if (!fwd2 && !str2) return;
+  const dx2 = Math.sin(yaw)*fwd2+Math.cos(yaw)*str2;
+  const dz2 = Math.cos(yaw)*fwd2-Math.sin(yaw)*str2;
+  const len2 = Math.hypot(dx2,dz2)||1;
+  const dt4  = 0.016;
+  const mx2 = dx2/len2*extraSpd*dt4;
+  const mz2 = dz2/len2*extraSpd*dt4;
+  if (!blocked(player.position.x+mx2, player.position.z)) player.position.x += mx2;
+  if (!blocked(player.position.x, player.position.z+mz2)) player.position.z += mz2;
+}, 16);
+
+// ══════ ALIEN INVASION HUD LABEL ══════
+const alienBanner = mkHUDDiv(`
+  position:fixed; top:12px; left:50%; transform:translateX(-50%);
+  background:rgba(8,20,12,0.85); pointer-events:none;
+  font:600 10px/1 system-ui,sans-serif; color:#33ff66; letter-spacing:0.2em;
+  padding:6px 18px; text-align:center;
+  border-radius:100px; border:1px solid rgba(51,255,102,0.25);
+  backdrop-filter:blur(10px);
+  box-shadow:0 0 16px rgba(51,255,102,0.1);
+  text-shadow:0 0 10px rgba(51,255,102,0.6); z-index:45;
+  text-transform:uppercase; display:none;
+`);
+alienBanner.textContent = '⚠ ALIEN INVASION IN PROGRESS ⚠';
+let _alienPulse = 0;
+setInterval(() => {
+  if (!stakes.alienInvasion) return;
+  _alienPulse += 0.08;
+  alienBanner.style.opacity = (0.5 + Math.sin(_alienPulse) * 0.5).toFixed(2);
+}, 80);
+
+// ══════ KEYBOARD SHORTCUT REMINDER ══════
+function updateUIBar() {
+  const noSprint = stakes.noSprint ? ' &nbsp;|&nbsp; <span style="color:#ff4455">NO SPRINT</span>' : ' &nbsp;|&nbsp; Shift — Sprint';
+  document.getElementById('ui').innerHTML =
+    'WASD — Move &nbsp;|&nbsp; Click — Lock &nbsp;|&nbsp; 1-4 — Use Item' + noSprint + ' &nbsp;|&nbsp; Space — Jump';
+}
+updateUIBar();
+
+// ── Initial health bar render (deferred so teamBotData is ready) ──
+updateAllHealthBars();
+
+// ══════ MATCH LOG ══════
+// Shared feed — visible to everyone on the screen, above the minimap on the left
+const matchLogEl = document.createElement('div');
+matchLogEl.style.cssText = `
+  position:fixed; bottom:206px; left:12px;
+  width:220px; max-height:200px;
+  overflow:hidden; display:flex; flex-direction:column;
+  justify-content:flex-end; gap:3px;
+  z-index:26; pointer-events:none;
+  font:700 10px/1.4 monospace;
+`;
+document.body.appendChild(matchLogEl);
+
+// Resolve the local player's display name (from lobby if available)
+const _myDisplayName = (() => {
+  try {
+    const s = JSON.parse(localStorage.getItem('mapState') || '{}');
+    return s.playerName || 'You';
+  } catch(e) { return 'You'; }
+})();
+
+window.matchLog = function matchLog(msg, color) {
+  color = color || '#e0e0e0';
+  const row = document.createElement('div');
+  row.style.cssText = `
+    background:rgba(0,0,0,0.70);
+    border-left:3px solid ${color};
+    color:${color};
+    padding:3px 6px 3px 5px;
+    border-radius:3px;
+    white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+    opacity:1; transition:opacity 1.2s;
+  `;
+  row.textContent = msg;
+  matchLogEl.appendChild(row);
+  // fade after 9s, remove after 10.5s
+  setTimeout(() => { row.style.opacity = '0'; }, 9000);
+  setTimeout(() => { if (row.parentNode) row.parentNode.removeChild(row); }, 10500);
+  // keep max 10 visible rows
+  while (matchLogEl.children.length > 10) matchLogEl.removeChild(matchLogEl.firstChild);
+}
+
+// ── Patch takeDamage to log player hits ──
+const _origTakeDamage = takeDamage;
+window.takeDamage = takeDamage = function(source) {
+  const livesBefore = mapPlayerLives['You'] ?? MAP_MAX_LIVES;
+  const hadShield = shieldActive;
+  _origTakeDamage(source);
+  if (hadShield) { matchLog(`🛡️ ${_myDisplayName} blocked a hit with their shield!`, '#44ff88'); return; }
+  const livesAfter = mapPlayerLives['You'] ?? MAP_MAX_LIVES;
+  if (livesAfter <= 0 && livesBefore > 0) {
+    matchLog(`💀 ${_myDisplayName} was eliminated!`, '#ff4455');
+  } else if (livesAfter < livesBefore) {
+    const srcLabel = source === 'monster' ? 'a monster' : source === 'aerial' ? 'an aerial strike' : 'damage';
+    matchLog(`⚠️ ${_myDisplayName} was hit by ${srcLabel} (${livesAfter}hp)`, '#ffaa44');
+  }
+};
+
+// ── Patch activateWorldStake to log stakes ──
+const _origActivateWorldStake = activateWorldStake;
+window.activateWorldStake = activateWorldStake = function(stakeText) {
+  _origActivateWorldStake(stakeText);
+  matchLog(`🎯 New stake: ${stakeText.slice(0, 45)}`, '#cc88ff');
+};
+
+
+matchLog('🏁 Match started — good luck!', '#44ff88');
+
+// ═══════════════════════════════════════════════
+//  DEV MENU — toggle stakes for testing (` key)
+// ═══════════════════════════════════════════════
+{
+  const DEV_STAKES = [
+    { label: 'Alien Invasion',        text: 'Alien invasion — extraterrestrial threats descend on the map.' },
+    { label: 'Fog Rolls In',          text: 'Fog rolls in — all players have limited vision.' },
+    { label: 'Monsters Roam',         text: 'Monsters roam the streets.' },
+    { label: 'Monsters Fast',         text: 'Monsters run faster.' },
+    { label: 'Monsters Aggressive',   text: 'Monsters spawn more frequently and attack aggressively.' },
+    { label: 'Aerial Strikes',        text: 'Random areas get struck and deal damage.' },
+    { label: 'House Timer (15s)',      text: "Can't stay in a house for more than 15 seconds." },
+    { label: 'House Lockout',         text: 'Players are locked out of all houses.' },
+    { label: 'Monster Shadows',       text: 'Monsters are hard to see — only shadows and sounds.' },
+    { label: 'No Sprint',             text: 'No sprinting — all players walk only.' },
+    { label: 'Still Teleport',        text: 'Stay too long in one spot and you are randomly teleported anywhere on the map.' },
+    { label: 'Blindfold',             text: 'A random player is blindfolded for 10 seconds every 30 seconds.' },
+  ];
+
+  const panel = document.createElement('div');
+  panel.style.cssText = `
+    position:fixed; top:60px; right:16px; width:240px;
+    background:rgba(0,0,0,0.9); border:1px solid rgba(255,220,0,0.35);
+    border-radius:10px; overflow:hidden; z-index:9999;
+    font:700 11px monospace; display:none;
+    box-shadow:0 4px 24px rgba(0,0,0,0.7);
+  `;
+  panel.innerHTML = `
+    <div style="padding:8px 14px; background:rgba(255,220,0,0.1);
+      border-bottom:1px solid rgba(255,220,0,0.2);
+      color:#ffdd00; letter-spacing:2px; font-size:10px; text-transform:uppercase;">
+      ⚙ DEV — Stakes (toggle)
+    </div>
+    <div id="dev-stake-list" style="padding:6px 0; max-height:420px; overflow-y:auto;"></div>
+  `;
+  document.body.appendChild(panel);
+
+  const list = panel.querySelector('#dev-stake-list');
+  const stateMap = {}; // label → active bool
+
+  DEV_STAKES.forEach(({ label, text }) => {
+    stateMap[label] = false;
+    const row = document.createElement('div');
+    row.style.cssText = `
+      display:flex; align-items:center; gap:8px; padding:6px 14px;
+      cursor:pointer; border-bottom:1px solid rgba(255,255,255,0.04);
+      transition:background 0.12s;
+    `;
+    row.onmouseenter = () => row.style.background = 'rgba(255,255,255,0.05)';
+    row.onmouseleave = () => row.style.background = 'transparent';
+
+    const dot = document.createElement('div');
+    dot.style.cssText = `
+      width:10px; height:10px; border-radius:50%; flex-shrink:0;
+      background:#333; border:1px solid #555; transition:all 0.15s;
+    `;
+    const lbl = document.createElement('span');
+    lbl.textContent = label;
+    lbl.style.color = '#aaa';
+
+    row.appendChild(dot);
+    row.appendChild(lbl);
+    list.appendChild(row);
+
+    row.addEventListener('click', () => {
+      stateMap[label] = !stateMap[label];
+      if (stateMap[label]) {
+        if (!activeWorldStakes.includes(text)) activeWorldStakes.push(text);
+        activateWorldStake(text);
+        dot.style.background = '#4dffb4';
+        dot.style.borderColor = '#4dffb4';
+        dot.style.boxShadow = '0 0 6px #4dffb4';
+        lbl.style.color = '#fff';
+      } else {
+        // best-effort deactivation by reloading the page without the stake
+        // (proper deactivation would require inverting each flag — just warn for now)
+        dot.style.background = '#ff4455';
+        dot.style.borderColor = '#ff4455';
+        dot.style.boxShadow = '0 0 6px #ff4455';
+        lbl.style.color = '#ff8888';
+        lbl.title = 'Reload page to fully deactivate';
+        showWarn('Reload to deactivate this stake', 2.5);
+      }
+    });
+  });
+
+  // Toggle with F2 (backtick is eaten by the game's preventDefault)
+  window.addEventListener('keydown', e => {
+    if (e.code === 'F2') {
+      e.preventDefault();
+      panel.style.display = panel.style.display === 'none' ? 'block' : 'none';
+    }
+  }, true); // capture phase so it runs before the game handler
+}
+
+// Run after all declarations so stakes, buildUFO, alienBanner, etc. are all defined
+restoreFromChallenge();
 
 })();
 </script>
