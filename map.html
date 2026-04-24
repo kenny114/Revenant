@@ -507,11 +507,27 @@ renderer.setSize(innerWidth, innerHeight);
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.05;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
 document.body.appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x6ea8cc);
-scene.fog = new THREE.Fog(0x6ea8cc, 120, 380);
+// Gradient sky sphere — deep blue zenith → warm haze at horizon
+{
+  const _sm = new THREE.ShaderMaterial({
+    uniforms: {
+      uTop: { value: new THREE.Color(0x0a2a52) },
+      uMid: { value: new THREE.Color(0x1a74bc) },
+      uHor: { value: new THREE.Color(0xa8d0e8) },
+    },
+    vertexShader:   `varying vec3 vP; void main(){ vP=(modelMatrix*vec4(position,1.)).xyz; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }`,
+    fragmentShader: `uniform vec3 uTop,uMid,uHor; varying vec3 vP; void main(){ float h=normalize(vP).y; vec3 c=mix(uHor,uMid,smoothstep(-0.05,0.28,h)); c=mix(c,uTop,smoothstep(0.22,1.0,h)); gl_FragColor=vec4(c,1.0); }`,
+    side: THREE.BackSide, depthWrite: false, fog: false,
+  });
+  scene.add(new THREE.Mesh(new THREE.SphereGeometry(490,32,16), _sm));
+}
+scene.fog = new THREE.FogExp2(0xa8d0e8, 0.0042);
 
 const camera = new THREE.PerspectiveCamera(68, innerWidth / innerHeight, 0.1, 600);
 camera.position.set(0, 10, 20);
@@ -525,14 +541,15 @@ window.addEventListener('resize', () => {
 // ═══════════════════════════════════════════════
 //  LIGHTING
 // ═══════════════════════════════════════════════
-scene.add(new THREE.AmbientLight(0xfff0dd, 0.72));
+scene.add(new THREE.HemisphereLight(0x9ecff0, 0x7a6a44, 0.65));
+scene.add(new THREE.AmbientLight(0xfff8ee, 0.18));
 
 const sun = new THREE.DirectionalLight(0xfffaee, 2.1);
 sun.position.set(80, 160, 60);
 sun.castShadow = true;
-sun.shadow.mapSize.width = sun.shadow.mapSize.height = 2048;
-sun.shadow.camera.left = sun.shadow.camera.bottom = -220;
-sun.shadow.camera.right = sun.shadow.camera.top = 220;
+sun.shadow.mapSize.width = sun.shadow.mapSize.height = 4096;
+sun.shadow.camera.left = sun.shadow.camera.bottom = -165;
+sun.shadow.camera.right = sun.shadow.camera.top = 165;
 sun.shadow.camera.far = 600;
 sun.shadow.bias = -0.001;
 scene.add(sun);
@@ -544,61 +561,62 @@ scene.add(fill);
 //  MATERIALS
 // ═══════════════════════════════════════════════
 const MAT = {
-  dirt:       new THREE.MeshLambertMaterial({ color: 0x7a5c3a }),
-  dirtOuter:  new THREE.MeshLambertMaterial({ color: 0xb8b4ae }),
-  stone:      new THREE.MeshLambertMaterial({ color: 0xcecac3 }),
-  cobble:     new THREE.MeshLambertMaterial({ color: 0xb2aea8 }),
-  wallCol:    new THREE.MeshLambertMaterial({ color: 0xc4bfb8 }),
-  path:       new THREE.MeshLambertMaterial({ color: 0xbcb7b0 }),
-  road:       new THREE.MeshLambertMaterial({ color: 0x888480 }),
-  court:      new THREE.MeshLambertMaterial({ color: 0xe0dbd4 }),
-  water:      new THREE.MeshLambertMaterial({ color: 0x4488bb, transparent: true, opacity: 0.82 }),
-  trunk:      new THREE.MeshLambertMaterial({ color: 0x5a3a1a }),
-  leaf:       new THREE.MeshLambertMaterial({ color: 0x2d6e1e }),
-  leaf2:      new THREE.MeshLambertMaterial({ color: 0x3d9028 }),
-  leaf3:      new THREE.MeshLambertMaterial({ color: 0x4aaa33 }),
-  rock:       new THREE.MeshLambertMaterial({ color: 0x6a5a50 }),
-  bWall:      new THREE.MeshLambertMaterial({ color: 0xd0ccc4 }),
-  bRoof:      new THREE.MeshLambertMaterial({ color: 0xb0aca6 }),
-  bRoofGable: new THREE.MeshLambertMaterial({ color: 0xa8a49e }),
-  bpLine:     new THREE.LineBasicMaterial({ color: 0x2266ee }),
-  bpGlass:    new THREE.MeshBasicMaterial({ color: 0x4499ff, transparent: true, opacity: 0.22, side: THREE.DoubleSide }),
-  // outer district buildings – slightly warmer tone
-  obWall:     new THREE.MeshLambertMaterial({ color: 0xcec8be }),
-  obRoof:     new THREE.MeshLambertMaterial({ color: 0xa09890 }),
-  obGable:    new THREE.MeshLambertMaterial({ color: 0x989088 }),
-  pBody:      new THREE.MeshLambertMaterial({ color: 0x2255cc }),
-  pSkin:      new THREE.MeshLambertMaterial({ color: 0xffcc99 }),
-  pLegs:      new THREE.MeshLambertMaterial({ color: 0x334488 }),
-  fence:      new THREE.MeshLambertMaterial({ color: 0x8a7a6a }),
+  dirt:         new THREE.MeshStandardMaterial({ color: 0x6b7845, roughness: 0.95 }),
+  dirtOuter:    new THREE.MeshStandardMaterial({ color: 0x8a857e, roughness: 0.95 }),
+  stone:        new THREE.MeshStandardMaterial({ color: 0xd0ccc4, roughness: 0.92 }),
+  cobble:       new THREE.MeshStandardMaterial({ color: 0xb4b0aa, roughness: 0.93 }),
+  wallCol:      new THREE.MeshStandardMaterial({ color: 0xd0cabe, roughness: 0.88 }),
+  path:         new THREE.MeshStandardMaterial({ color: 0xc8c2b6, roughness: 0.90 }),
+  road:         new THREE.MeshStandardMaterial({ color: 0x6a6663, roughness: 0.93 }),
+  court:        new THREE.MeshStandardMaterial({ color: 0xdedad2, roughness: 0.88 }),
+  water:        new THREE.MeshStandardMaterial({ color: 0x3a88c8, roughness: 0.05, metalness: 0.25, transparent: true, opacity: 0.78 }),
+  trunk:        new THREE.MeshStandardMaterial({ color: 0x483010, roughness: 0.96 }),
+  leaf:         new THREE.MeshStandardMaterial({ color: 0x2a6a1a, roughness: 0.90 }),
+  leaf2:        new THREE.MeshStandardMaterial({ color: 0x378822, roughness: 0.90 }),
+  leaf3:        new THREE.MeshStandardMaterial({ color: 0x44a030, roughness: 0.90 }),
+  rock:         new THREE.MeshStandardMaterial({ color: 0x584840, roughness: 0.96 }),
+  bWall:        new THREE.MeshStandardMaterial({ color: 0xf0ece2, roughness: 0.82 }),
+  bRoof:        new THREE.MeshStandardMaterial({ color: 0x7c5c40, roughness: 0.88 }),
+  bRoofGable:   new THREE.MeshStandardMaterial({ color: 0x6a4c34, roughness: 0.90 }),
+  bpLine:       new THREE.LineBasicMaterial({ color: 0x2266ee }),
+  // windows glow warm — as if rooms are lit inside
+  bpGlass:      new THREE.MeshStandardMaterial({ color: 0xffeebb, emissive: 0xcc8820, emissiveIntensity: 0.55, transparent: true, opacity: 0.30, side: THREE.DoubleSide }),
+  // outer district buildings
+  obWall:       new THREE.MeshStandardMaterial({ color: 0xece4d2, roughness: 0.84 }),
+  obRoof:       new THREE.MeshStandardMaterial({ color: 0x8c7060, roughness: 0.88 }),
+  obGable:      new THREE.MeshStandardMaterial({ color: 0x7c6050, roughness: 0.90 }),
+  pBody:        new THREE.MeshStandardMaterial({ color: 0x2255cc, roughness: 0.70 }),
+  pSkin:        new THREE.MeshStandardMaterial({ color: 0xffcc88, roughness: 0.82 }),
+  pLegs:        new THREE.MeshStandardMaterial({ color: 0x334488, roughness: 0.70 }),
+  fence:        new THREE.MeshStandardMaterial({ color: 0x8a7a6a, roughness: 0.92 }),
   // city materials
-  cityGround: new THREE.MeshLambertMaterial({ color: 0xb8b4ae }),
-  citySidewalk: new THREE.MeshLambertMaterial({ color: 0xd4d0ca }),
-  cityRoad:   new THREE.MeshLambertMaterial({ color: 0x706c68 }),
-  cityMark:   new THREE.MeshLambertMaterial({ color: 0xe8e4de }),
-  lampPost:   new THREE.MeshLambertMaterial({ color: 0x4a4a52 }),
-  lampGlow:   new THREE.MeshLambertMaterial({ color: 0xffeeaa, emissive: 0xffcc44, emissiveIntensity: 0.6 }),
-  cityWallA:  new THREE.MeshLambertMaterial({ color: 0xc8c0b4 }),
-  cityWallB:  new THREE.MeshLambertMaterial({ color: 0xb8b0a4 }),
-  cityWallC:  new THREE.MeshLambertMaterial({ color: 0xd4cec8 }),
-  cityRoofA:  new THREE.MeshLambertMaterial({ color: 0x8a6a5a }),
-  cityRoofB:  new THREE.MeshLambertMaterial({ color: 0x7a8a6a }),
-  cityRoofC:  new THREE.MeshLambertMaterial({ color: 0x6a7a8a }),
-  cityRoofD:  new THREE.MeshLambertMaterial({ color: 0x9a7a6a }),
-  cityGableA: new THREE.MeshLambertMaterial({ color: 0x7a5a4a }),
-  cityGableB: new THREE.MeshLambertMaterial({ color: 0x6a7a5a }),
-  cityGableC: new THREE.MeshLambertMaterial({ color: 0x5a6a7a }),
-  plaza:      new THREE.MeshLambertMaterial({ color: 0xc8c4bc }),
-  plazaAccent:new THREE.MeshLambertMaterial({ color: 0xe0dcd4 }),
-  pergola:    new THREE.MeshLambertMaterial({ color: 0xa89880 }),
-  market:     new THREE.MeshLambertMaterial({ color: 0xcc8844 }),
-  marketB:    new THREE.MeshLambertMaterial({ color: 0x88aacc }),
-  warehouse:  new THREE.MeshLambertMaterial({ color: 0xa0a898 }),
-  warehouseR: new THREE.MeshLambertMaterial({ color: 0x788070 }),
-  parkGrass:  new THREE.MeshLambertMaterial({ color: 0x4a8a3a }),
-  bench:      new THREE.MeshLambertMaterial({ color: 0x8a6a4a }),
-  perimWall:  new THREE.MeshLambertMaterial({ color: 0x9a9490 }),
-  perimTower: new THREE.MeshLambertMaterial({ color: 0x888280 }),
+  cityGround:   new THREE.MeshStandardMaterial({ color: 0xb4b0aa, roughness: 0.93 }),
+  citySidewalk: new THREE.MeshStandardMaterial({ color: 0xd2cec8, roughness: 0.90 }),
+  cityRoad:     new THREE.MeshStandardMaterial({ color: 0x606260, roughness: 0.93 }),
+  cityMark:     new THREE.MeshStandardMaterial({ color: 0xe4e0da, roughness: 0.85 }),
+  lampPost:     new THREE.MeshStandardMaterial({ color: 0x38383e, roughness: 0.52, metalness: 0.65 }),
+  lampGlow:     new THREE.MeshStandardMaterial({ color: 0xffeeaa, emissive: 0xffdd44, emissiveIntensity: 1.4, roughness: 0.5 }),
+  cityWallA:    new THREE.MeshStandardMaterial({ color: 0xf4ede0, roughness: 0.83 }),
+  cityWallB:    new THREE.MeshStandardMaterial({ color: 0xe8e0d0, roughness: 0.84 }),
+  cityWallC:    new THREE.MeshStandardMaterial({ color: 0xdce4d4, roughness: 0.84 }),
+  cityRoofA:    new THREE.MeshStandardMaterial({ color: 0x8e5a42, roughness: 0.88 }),
+  cityRoofB:    new THREE.MeshStandardMaterial({ color: 0x6e7a5a, roughness: 0.88 }),
+  cityRoofC:    new THREE.MeshStandardMaterial({ color: 0x506272, roughness: 0.88 }),
+  cityRoofD:    new THREE.MeshStandardMaterial({ color: 0x8e6a4e, roughness: 0.88 }),
+  cityGableA:   new THREE.MeshStandardMaterial({ color: 0x744830, roughness: 0.90 }),
+  cityGableB:   new THREE.MeshStandardMaterial({ color: 0x526040, roughness: 0.90 }),
+  cityGableC:   new THREE.MeshStandardMaterial({ color: 0x385060, roughness: 0.90 }),
+  plaza:        new THREE.MeshStandardMaterial({ color: 0xc8c2b8, roughness: 0.88 }),
+  plazaAccent:  new THREE.MeshStandardMaterial({ color: 0xe2dcd4, roughness: 0.85 }),
+  pergola:      new THREE.MeshStandardMaterial({ color: 0x9a8870, roughness: 0.88 }),
+  market:       new THREE.MeshStandardMaterial({ color: 0xcc7030, roughness: 0.80 }),
+  marketB:      new THREE.MeshStandardMaterial({ color: 0x3a7acc, roughness: 0.80 }),
+  warehouse:    new THREE.MeshStandardMaterial({ color: 0x989c8c, roughness: 0.88 }),
+  warehouseR:   new THREE.MeshStandardMaterial({ color: 0x6a7060, roughness: 0.90 }),
+  parkGrass:    new THREE.MeshStandardMaterial({ color: 0x3a7a2a, roughness: 0.95 }),
+  bench:        new THREE.MeshStandardMaterial({ color: 0x7a5a38, roughness: 0.88 }),
+  perimWall:    new THREE.MeshStandardMaterial({ color: 0xa29890, roughness: 0.90 }),
+  perimTower:   new THREE.MeshStandardMaterial({ color: 0x8a8078, roughness: 0.90 }),
 };
 
 // ═══════════════════════════════════════════════
@@ -1583,7 +1601,7 @@ function makeBotLabel(name){
 }
 
 const teamBots = teamBotData.map((d,i)=>{
-  const bodyMat=new THREE.MeshLambertMaterial({color:BOT_COLORS_MAP[i%BOT_COLORS_MAP.length]});
+  const bodyMat=new THREE.MeshStandardMaterial({ roughness:0.86,color:BOT_COLORS_MAP[i%BOT_COLORS_MAP.length]});
   const g=new THREE.Group();
   g.position.set(2+i*1.8, 0, 8);
   scene.add(g);
@@ -2848,13 +2866,13 @@ const INTERIOR_BASE_X = 500;
 const INTERIOR_SLOT_W = 60;
 
 // Interior materials (blueprint blue-line style)
-const matIntFloor   = new THREE.MeshLambertMaterial({ color: 0x0a0f1a });
-const matIntWall    = new THREE.MeshLambertMaterial({ color: 0x0d1a35 });
+const matIntFloor   = new THREE.MeshStandardMaterial({ roughness:0.86, color: 0x0a0f1a });
+const matIntWall    = new THREE.MeshStandardMaterial({ roughness:0.86, color: 0x0d1a35 });
 const matIntLine    = new THREE.LineBasicMaterial({ color: 0x2266ee, linewidth: 2 });
 const matIntGlass   = new THREE.MeshBasicMaterial({ color: 0x224488, transparent: true, opacity: 0.28, side: THREE.DoubleSide });
-const matIntFurn    = new THREE.MeshLambertMaterial({ color: 0x112244 });
-const matIntFurnHL  = new THREE.MeshLambertMaterial({ color: 0x1a3366 });
-const matIntCrate   = new THREE.MeshLambertMaterial({ color: 0x0e1e3a });
+const matIntFurn    = new THREE.MeshStandardMaterial({ roughness:0.86, color: 0x112244 });
+const matIntFurnHL  = new THREE.MeshStandardMaterial({ roughness:0.86, color: 0x1a3366 });
+const matIntCrate   = new THREE.MeshStandardMaterial({ roughness:0.86, color: 0x0e1e3a });
 const matIntExit    = new THREE.MeshBasicMaterial({ color: 0x4dffb4, transparent: true, opacity: 0.5, side: THREE.DoubleSide });
 const matIntExitE   = new THREE.LineBasicMaterial({ color: 0x4dffb4 });
 
@@ -3320,8 +3338,8 @@ function spawnHouseRubble(zoneId) {
   const zone = doorEntryZones.find(z => z.id === zoneId);
   if (!zone) return;
   const cx = zone.bx, cz = zone.bz;
-  const rubbleMat = new THREE.MeshLambertMaterial({ color: 0x776655 });
-  const darkMat   = new THREE.MeshLambertMaterial({ color: 0x443322 });
+  const rubbleMat = new THREE.MeshStandardMaterial({ roughness:0.86, color: 0x776655 });
+  const darkMat   = new THREE.MeshStandardMaterial({ roughness:0.86, color: 0x443322 });
   const pieces = [];
   const addRubble = (w, h, d, mat, ox, oy, oz, ry) => {
     const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
@@ -3653,7 +3671,7 @@ function createMonster(forceClose) {
   const g = new THREE.Group();
 
   // Body — dark purple silhouette, visible against ground
-  const bodyMat = new THREE.MeshLambertMaterial({ color: 0x2a0033, emissive: 0x550066, emissiveIntensity: 1.2 });
+  const bodyMat = new THREE.MeshStandardMaterial({ roughness:0.86, color: 0x2a0033, emissive: 0x550066, emissiveIntensity: 1.2 });
   const body = new THREE.Mesh(new THREE.BoxGeometry(1.0, 1.6, 0.6), bodyMat);
   body.position.y = 1.2;
   g.add(body);
@@ -3989,7 +4007,7 @@ function tickUFO(dt) {
     // spawn right below UFO so player sees it drop in
     if (monsters.length < MAX_MONSTERS) {
       const g2 = new THREE.Group();
-      const bMat = new THREE.MeshLambertMaterial({ color: 0x2a0033, emissive: 0x550066, emissiveIntensity: 1.2 });
+      const bMat = new THREE.MeshStandardMaterial({ roughness:0.86, color: 0x2a0033, emissive: 0x550066, emissiveIntensity: 1.2 });
       const body2 = new THREE.Mesh(new THREE.BoxGeometry(1.0, 1.6, 0.6), bMat);
       body2.position.y = 1.2; g2.add(body2);
       const head2 = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.75, 0.65), bMat);
@@ -4694,7 +4712,7 @@ function useItem(type) {
       const shelterDist = 5;
       const sx = player.position.x + Math.sin(yaw) * shelterDist;
       const sz = player.position.z + Math.cos(yaw) * shelterDist;
-      const mat = new THREE.MeshLambertMaterial({ color: 0x334466, emissive: 0x112244, emissiveIntensity: 0.5 });
+      const mat = new THREE.MeshStandardMaterial({ roughness:0.86, color: 0x334466, emissive: 0x112244, emissiveIntensity: 0.5 });
       const pieces = [];
       function addPiece(geo, x, y, z, ry) {
         const m = new THREE.Mesh(geo, mat.clone());
@@ -5204,7 +5222,7 @@ function possessMonster() {
   if (monsters.length === 0) {
     // Spawn one near the player
     const g2 = new THREE.Group();
-    const bMat = new THREE.MeshLambertMaterial({ color: 0x2a0033, emissive: 0x550066, emissiveIntensity: 1.2 });
+    const bMat = new THREE.MeshStandardMaterial({ roughness:0.86, color: 0x2a0033, emissive: 0x550066, emissiveIntensity: 1.2 });
     const body2 = new THREE.Mesh(new THREE.BoxGeometry(1.0, 1.6, 0.6), bMat);
     body2.position.y = 1.2; g2.add(body2);
     const head2 = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.75, 0.65), bMat);

@@ -389,11 +389,12 @@ renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.2;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
 document.body.appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x0d0d1a);
-scene.fog = new THREE.FogExp2(0x0d0d1a, 0.025);
+scene.background = new THREE.Color(0x060610);
+scene.fog = new THREE.FogExp2(0x060610, 0.022);
 
 const camera = new THREE.PerspectiveCamera(68, innerWidth/innerHeight, 0.1, 300);
 camera.position.set(0,14,22);
@@ -406,26 +407,57 @@ window.addEventListener('resize', ()=>{
 });
 
 // ── LIGHTING ──
-scene.add(new THREE.AmbientLight(0x3344cc, 1.0)); // brighter ambient so floor is visible
+scene.add(new THREE.AmbientLight(0x1a2060, 0.75));
 
-const spot = new THREE.SpotLight(0xffffff, 6.0, 80, Math.PI/3.5, 0.35, 1.0);
-spot.position.set(0, 22, 0);
+// Main overhead spotlight
+const spot = new THREE.SpotLight(0xffffff, 9.0, 100, Math.PI/4.2, 0.4, 1.2);
+spot.position.set(0, 24, 0);
 spot.castShadow = true;
-spot.shadow.mapSize.width = spot.shadow.mapSize.height = 1024;
+spot.shadow.mapSize.width = spot.shadow.mapSize.height = 2048;
 scene.add(spot); scene.add(spot.target);
 
-const rimL = new THREE.DirectionalLight(0xff4422, 0.9);
+const rimL = new THREE.DirectionalLight(0xff3311, 1.1);
 rimL.position.set(-20,10,5); scene.add(rimL);
-const rimR = new THREE.DirectionalLight(0x2244ff, 0.9);
+const rimR = new THREE.DirectionalLight(0x1133ff, 1.1);
 rimR.position.set( 20,10,5); scene.add(rimR);
 
+// ── CIRCUIT BOARD FLOOR TEXTURE ──
+{
+  const cv = document.createElement('canvas'); cv.width = cv.height = 512;
+  const cx = cv.getContext('2d');
+  cx.fillStyle = '#080815'; cx.fillRect(0,0,512,512);
+  cx.strokeStyle = 'rgba(28,55,168,0.5)'; cx.lineWidth = 1;
+  for(let i=0;i<=32;i++){
+    cx.beginPath(); cx.moveTo(i*16,0); cx.lineTo(i*16,512); cx.stroke();
+    cx.beginPath(); cx.moveTo(0,i*16); cx.lineTo(512,i*16); cx.stroke();
+  }
+  cx.strokeStyle = 'rgba(55,110,255,0.65)'; cx.lineWidth = 1.5;
+  [[64,128,80,48],[192,320,96,64],[416,224,80,56],[288,368,72,48],[112,432,96,56]].forEach(([x,y,lw,lh])=>{
+    cx.beginPath(); cx.moveTo(x,y); cx.lineTo(x+lw,y); cx.lineTo(x+lw,y+lh); cx.stroke();
+  });
+  cx.fillStyle = 'rgba(70,130,255,0.5)';
+  for(let i=1;i<32;i+=2) for(let j=1;j<32;j+=2){
+    cx.beginPath(); cx.arc(i*16,j*16,2,0,Math.PI*2); cx.fill();
+  }
+  window._cht = new THREE.CanvasTexture(cv);
+  window._cht.wrapS = window._cht.wrapT = THREE.RepeatWrapping;
+  window._cht.repeat.set(2.5, 2.5);
+}
+
 // ── MATERIALS ──
-const matFloor  = new THREE.MeshStandardMaterial({ color:0x111122, roughness:0.9, metalness:0.1 });
-const matTile   = new THREE.MeshLambertMaterial({ color:0x1a1a2e });
-const matWall   = new THREE.MeshLambertMaterial({ color:0x0d0d18 });
-const matGlass  = new THREE.MeshLambertMaterial({ color:0x1133aa, transparent:true, opacity:0.18, side:THREE.DoubleSide });
-const matLine   = new THREE.LineBasicMaterial({ color:0x334488 });
-const matRing   = new THREE.MeshBasicMaterial({ color:0x223366, wireframe:true });
+const matFloor = new THREE.MeshStandardMaterial({
+  color:0x0c0c1e, map:window._cht,
+  emissiveMap:window._cht, emissive:new THREE.Color(0x0a1a88), emissiveIntensity:0.5,
+  roughness:0.85, metalness:0.18,
+});
+const matWall    = new THREE.MeshStandardMaterial({ color:0x07070f, roughness:0.92, metalness:0.06 });
+const matPillar  = new THREE.MeshStandardMaterial({ color:0x0c1232, roughness:0.70, metalness:0.55 });
+const matGlass   = new THREE.MeshStandardMaterial({ color:0x2255dd, transparent:true, opacity:0.14, roughness:0.08, metalness:0.6, side:THREE.DoubleSide });
+const matAccent  = new THREE.MeshStandardMaterial({ color:0x4466ff, emissive:0x2244cc, emissiveIntensity:1.4, roughness:0.25, metalness:0.85 });
+const matRingOut = new THREE.MeshStandardMaterial({ color:0x5577ff, emissive:0x3355ff, emissiveIntensity:2.6, roughness:0.2 });
+const matRingIn  = new THREE.MeshStandardMaterial({ color:0x44ffcc, emissive:0x22ddaa, emissiveIntensity:2.2, roughness:0.2 });
+const matLine    = new THREE.LineBasicMaterial({ color:0x2244aa });
+const matRing    = new THREE.MeshBasicMaterial({ color:0x223366, wireframe:true });
 
 function mkBox(w,h,d,mat,x,y,z){
   const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);
@@ -437,35 +469,58 @@ function mkBox(w,h,d,mat,x,y,z){
 //  ARENA GEOMETRY
 // ─────────────────────────────────────────
 
-// Floor base
-mkBox(28,0.4,28, matFloor, 0,-0.2,0);
+// Floor
+mkBox(30,0.4,30, matFloor, 0,-0.2,0);
 
-// Perimeter walls (low)
-mkBox(28,3,0.5, matWall,  0,1.5,-14);
-mkBox(28,3,0.5, matWall,  0,1.5, 14);
-mkBox(0.5,3,28, matWall, -14,1.5, 0);
-mkBox(0.5,3,28, matWall,  14,1.5, 0);
+// Perimeter walls
+mkBox(30,3.2,0.5, matWall,  0,1.6,-15);
+mkBox(30,3.2,0.5, matWall,  0,1.6, 15);
+mkBox(0.5,3.2,30, matWall, -15,1.6, 0);
+mkBox(0.5,3.2,30, matWall,  15,1.6, 0);
+// Glowing top-edge accent strip on each wall
+mkBox(30,0.12,0.55, matAccent,  0,3.26,-15);
+mkBox(30,0.12,0.55, matAccent,  0,3.26, 15);
+mkBox(0.55,0.12,30, matAccent, -15,3.26, 0);
+mkBox(0.55,0.12,30, matAccent,  15,3.26, 0);
 
-// Glass upper walls
-mkBox(28,4,0.3, matGlass,  0,4.5,-14);
-mkBox(28,4,0.3, matGlass,  0,4.5, 14);
-mkBox(0.3,4,28, matGlass, -14,4.5, 0);
-mkBox(0.3,4,28, matGlass,  14,4.5, 0);
+// Glass energy-shield upper walls
+mkBox(30,5.5,0.3, matGlass,  0,6.05,-15);
+mkBox(30,5.5,0.3, matGlass,  0,6.05, 15);
+mkBox(0.3,5.5,30, matGlass, -15,6.05, 0);
+mkBox(0.3,5.5,30, matGlass,  15,6.05, 0);
 
-// Ceiling grid (spectator view from above concept)
+// Ceiling structural grid
 for(let ix=-3;ix<=3;ix++){
-  const bar=new THREE.Mesh(new THREE.BoxGeometry(0.1,0.1,28),new THREE.MeshLambertMaterial({color:0x223366}));
-  bar.position.set(ix*2,8.6,0); scene.add(bar);
+  const b=new THREE.Mesh(new THREE.BoxGeometry(0.08,0.08,30),new THREE.MeshStandardMaterial({color:0x141840,roughness:0.7,metalness:0.6}));
+  b.position.set(ix*2.5,9.8,0); scene.add(b);
 }
 for(let iz=-3;iz<=3;iz++){
-  const bar=new THREE.Mesh(new THREE.BoxGeometry(28,0.1,0.1),new THREE.MeshLambertMaterial({color:0x223366}));
-  bar.position.set(0,8.6,iz*2); scene.add(bar);
+  const b=new THREE.Mesh(new THREE.BoxGeometry(30,0.08,0.08),new THREE.MeshStandardMaterial({color:0x141840,roughness:0.7,metalness:0.6}));
+  b.position.set(0,9.8,iz*2.5); scene.add(b);
+}
+// Cross ceiling light strips
+{
+  const clMat=new THREE.MeshStandardMaterial({color:0x88aaff,emissive:0x4466ff,emissiveIntensity:2.2,roughness:0.3});
+  const h=new THREE.Mesh(new THREE.BoxGeometry(26,0.14,0.5),clMat); h.position.set(0,9.7,0); scene.add(h);
+  const v=new THREE.Mesh(new THREE.BoxGeometry(0.5,0.14,26),clMat); v.position.set(0,9.7,0); scene.add(v);
 }
 
-// Corner accent pillars
+// Corner pillars with glowing caps + point lights
+const _capMat = new THREE.MeshStandardMaterial({color:0x6688ff,emissive:0x3355ff,emissiveIntensity:2.8,roughness:0.18,metalness:0.9});
 [[-13,-13],[-13,13],[13,-13],[13,13]].forEach(([px,pz])=>{
-  mkBox(0.8,9,0.8, new THREE.MeshLambertMaterial({color:0x2244aa}), px,4.5,pz);
+  mkBox(1.1,10,1.1, matPillar, px,5.0,pz);
+  mkBox(1.4,0.38,1.4, _capMat,  px,10.19,pz);
+  mkBox(1.4,0.22,1.4, _capMat,  px,0.31,pz);
+  const pl=new THREE.PointLight(0x4466ff, 2.2, 20); pl.position.set(px,10.3,pz); scene.add(pl);
 });
+
+// Energy rings on floor
+{
+  const r1=new THREE.Mesh(new THREE.TorusGeometry(12,0.15,8,80),matRingOut);
+  r1.rotation.x=Math.PI/2; r1.position.y=0.03; scene.add(r1);
+  const r2=new THREE.Mesh(new THREE.TorusGeometry(7.8,0.1,8,64),matRingIn);
+  r2.rotation.x=Math.PI/2; r2.position.y=0.03; scene.add(r2);
+}
 
 // ─────────────────────────────────────────
 //  GAME TILES  (4x4 grid in centre)
@@ -511,10 +566,10 @@ tiles = tilePositions.map(buildTile);
 //  PLAYER FIGURE (the human — YOU)
 // ─────────────────────────────────────────
 const PLAYER_COLORS = {
-  orange: new THREE.MeshLambertMaterial({color:0xff6633}),
-  blue:   new THREE.MeshLambertMaterial({color:0x2266ff}),
-  skin:   new THREE.MeshLambertMaterial({color:0xffcc99}),
-  legs:   new THREE.MeshLambertMaterial({color:0x334488}),
+  orange: new THREE.MeshStandardMaterial({color:0xff6633, roughness:0.7}),
+  blue:   new THREE.MeshStandardMaterial({color:0x2266ff, roughness:0.7}),
+  skin:   new THREE.MeshStandardMaterial({color:0xffcc88, roughness:0.82}),
+  legs:   new THREE.MeshStandardMaterial({color:0x334488, roughness:0.7}),
 };
 
 function makeCharacter(bodyColor, x, z) {
@@ -567,7 +622,7 @@ const SPEC_POSITIONS = [
 ];
 const SPEC_COLORS = [0xaa3322,0x226622,0x885522,0x2255aa,0x886622,0x553388,0x228888,0x887722];
 SPEC_POSITIONS.forEach((p,i)=>{
-  const mat = new THREE.MeshLambertMaterial({color:SPEC_COLORS[i]});
+  const mat = new THREE.MeshStandardMaterial({ roughness:0.82,color:SPEC_COLORS[i]});
   const ch  = makeCharacter(mat, p.x, p.z);
   ch.group.rotation.y = p.x < 0 ? Math.PI/2 : -Math.PI/2;
   specChars.push(ch);
