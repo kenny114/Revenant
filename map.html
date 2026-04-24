@@ -644,13 +644,7 @@ function mkSphere(r, mat, x, y, z) {
   const m = new THREE.Mesh(new THREE.SphereGeometry(r, 8, 6), mat);
   m.position.set(x, y, z); m.castShadow = true; scene.add(m); return m;
 }
-function edges(w, h, d, x, y, z, ry) {
-  const line = new THREE.LineSegments(
-    new THREE.EdgesGeometry(new THREE.BoxGeometry(w, h, d)), MAT.bpLine.clone()
-  );
-  line.position.set(x, y, z); if (ry) line.rotation.y = ry;
-  scene.add(line); return line;
-}
+function edges() { return null; }
 
 // ═══════════════════════════════════════════════
 //  GABLE ROOF (triangular prism)
@@ -671,8 +665,6 @@ function mkGable(w, d, peakH, x, yBase, z, wallMat) {
   geo.computeVertexNormals();
   const mesh = new THREE.Mesh(geo, wallMat);
   mesh.position.set(x, yBase, z); mesh.castShadow = true; scene.add(mesh);
-  const el = new THREE.LineSegments(new THREE.EdgesGeometry(geo), MAT.bpLine.clone());
-  el.position.set(x, yBase, z); scene.add(el);
 }
 
 // ═══════════════════════════════════════════════
@@ -687,13 +679,6 @@ function mkWindow(bx, bz, bw, bd, bh, face, pos, sw, sh, wy) {
   else                 { wx=bx+bw/2+0.09; wz=bz+pos; wry=Math.PI/2; }
   const pane = new THREE.Mesh(new THREE.PlaneGeometry(sw, sh), MAT.bpGlass.clone());
   pane.position.set(wx, wy, wz); pane.rotation.y = wry; scene.add(pane);
-  edges(sw, sh, 0.06, wx, wy, wz, wry);
-  const pts = [
-    new THREE.Vector3(-sw/2,0,0), new THREE.Vector3(sw/2,0,0),
-    new THREE.Vector3(0,-sh/2,0), new THREE.Vector3(0,sh/2,0),
-  ];
-  const cl = new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(pts), MAT.bpLine.clone());
-  cl.position.set(wx, wy, wz); cl.rotation.y = wry; scene.add(cl);
 }
 // door entry zones: { x, z, face, bx, bz, bw, bd } — filled by mkDoor when opts.interior is set
 const doorEntryZones = [];
@@ -736,9 +721,7 @@ function buildRect(x, z, w, d, h, opts) {
   if (opts.gable) {
     mkGable(w, d, h*0.58, x, h, z, gm);
   } else {
-    mkBox(w+0.4, 0.55, d+0.4, rm, x, h+0.28, z);
-    edges(w+0.4, 0.55, d+0.4, x, h+0.28, z);
-    edges(w+1.0, 0.7,  d+1.0, x, h+0.5,  z);
+    mkBox(w+1.4, 0.72, d+1.4, rm, x, h+0.36, z);
   }
   if (opts.rooms) opts.rooms.forEach(r => {
     if (r.axis==='x') edges(0.12, h-0.3, d-0.3, x + (-w/2+w*r.pct), h/2, z);
@@ -761,8 +744,7 @@ function buildL(x, z, w1, d1, w2, d2, h, corner, opts) {
   // Main block at x,z
   mkBox(w1, h, d1, wm, x, h/2, z);
   edges(w1, h, d1, x, h/2, z);
-  mkBox(w1+0.4, 0.55, d1+0.4, rm, x, h+0.28, z);
-  edges(w1+0.4, 0.55, d1+0.4, x, h+0.28, z);
+  mkBox(w1+1.4, 0.72, d1+1.4, rm, x, h+0.36, z);
   posts(x, z, w1, d1, h);
 
   // Wing position
@@ -773,8 +755,7 @@ function buildL(x, z, w1, d1, w2, d2, h, corner, opts) {
   if (corner==='sw') { wx = x - w1/2 - w2/2;  wz = z + d1/2 - d2/2; }
   mkBox(w2, h-0.5, d2, wm, wx, (h-0.5)/2, wz);
   edges(w2, h-0.5, d2, wx, (h-0.5)/2, wz);
-  mkBox(w2+0.4, 0.55, d2+0.4, rm, wx, h-0.5+0.28, wz);
-  edges(w2+0.4, 0.55, d2+0.4, wx, h-0.5+0.28, wz);
+  mkBox(w2+1.4, 0.72, d2+1.4, rm, wx, h-0.5+0.36, wz);
   posts(wx, wz, w2, d2, h-0.5);
 
   if (opts.wins) opts.wins.forEach(wn => {
@@ -811,10 +792,6 @@ function buildTower(x, z, r, h, opts) {
   for (let i=1; i<5; i++) {
     mkBox(r*1.8, 0.15, 0.15, MAT.fence, x, i*(h/5), z);
   }
-  // Blueprint lines
-  const eGeo = new THREE.EdgesGeometry(new THREE.CylinderGeometry(r, r+0.3, h, 8));
-  const el = new THREE.LineSegments(eGeo, MAT.bpLine.clone());
-  el.position.set(x, h/2, z); scene.add(el);
   addCol(x, z, r*2+1, r*2+1);
 }
 
@@ -842,8 +819,7 @@ function buildT(x, z, w, d, wingW, wingD, h, opts) {
   // Main bar
   mkBox(w, h, d, wm, x, h/2, z);
   edges(w, h, d, x, h/2, z);
-  mkBox(w+0.4, 0.55, d+0.4, rm, x, h+0.28, z);
-  edges(w+0.4, 0.55, d+0.4, x, h+0.28, z);
+  mkBox(w+1.4, 0.72, d+1.4, rm, x, h+0.36, z);
   posts(x, z, w, d, h);
   // Forward wing (south)
   const wgz = z + d/2 + wingD/2;
