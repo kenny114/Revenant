@@ -394,7 +394,7 @@ canvas { display:block; }
 <body>
 <div id="err"></div>
 <div id="cross"></div>
-<div id="ui">WASD — Move &nbsp;|&nbsp; Click — Lock Mouse &nbsp;|&nbsp; Mouse — Look &nbsp;|&nbsp; Shift — Sprint &nbsp;|&nbsp; Space — Jump &nbsp;|&nbsp; Double-Space — Fly &nbsp;|&nbsp; Ctrl — Descend</div>
+<div id="ui">WASD — Move &nbsp;|&nbsp; Mouse — Look &nbsp;|&nbsp; Shift — Sprint &nbsp;|&nbsp; Space — Jump &nbsp;|&nbsp; F — Fly &nbsp;|&nbsp; Ctrl — Descend</div>
 
 <div id="match-timer">
   <div class="mt-label">Match Time</div>
@@ -1601,7 +1601,6 @@ let yaw=0, pitch=0.3;
 const CAM_DIST=9, CAM_H=4.5;
 function updateCam(){
   if (possessing === 'ufo' && typeof ufo !== 'undefined' && ufo) {
-    // UFO possession: camera behind and above the UFO
     const ux = ufo.group.position.x, uy = ufo.group.position.y, uz = ufo.group.position.z;
     camera.position.set(
       ux - Math.sin(yaw) * 20,
@@ -1611,13 +1610,16 @@ function updateCam(){
     camera.lookAt(ux, uy, uz);
     return;
   }
-  const {x,y,z}=player.position;
+  const {x,y,z} = player.position;
+  // Spherical orbit: dist grows with altitude so the map stays in frame at height
+  const dist = flying ? Math.max(CAM_DIST, 8 + y * 0.55) : CAM_DIST;
+  const cp = Math.cos(pitch), sp = Math.sin(pitch);
   camera.position.set(
-    x - Math.sin(yaw)*CAM_DIST,
-    y + CAM_H + pitch*5,
-    z - Math.cos(yaw)*CAM_DIST
+    x - Math.sin(yaw) * cp * dist,
+    y + 2.2 + sp * dist,
+    z - Math.cos(yaw) * cp * dist
   );
-  camera.lookAt(x,y+2.2,z);
+  camera.lookAt(x, y+2.2, z);
 }
 
 // ═══════════════════════════════════════════════
@@ -1637,7 +1639,8 @@ document.addEventListener('pointerlockchange',()=>{ locked=document.pointerLockE
 document.addEventListener('mousemove',e=>{
   if(!locked)return;
   yaw  -=e.movementX*0.0022;
-  pitch =Math.max(-0.5,Math.min(1.3,pitch-e.movementY*0.0022));
+  // When flying, allow pitch up to ~87° for a near-top-down view
+  pitch =Math.max(-0.5,Math.min(flying?1.52:1.3, pitch-e.movementY*0.0022));
 });
 
 // ═══════════════════════════════════════════════
@@ -1674,17 +1677,18 @@ const mapPlayerLives = { 'You': MAP_MAX_LIVES };
 let   playerHP = HP_PER_LIFE;
 const botHP    = {}; // name → current HP within active life
 const JUMP_V  = 8;
-const FLY_SPD = 10;
+const FLY_SPD = 16;
 
-// Double-tap Space to toggle fly — DISABLED (stakes: no fly, only jump)
 let lastSpaceTime = 0;
 window.addEventListener('keydown', e => {
   if (e.code === 'Space') {
-    const now = performance.now();
-    lastSpaceTime = now;
-    if (!flying && player.position.y <= 0.05) {
-      velY = JUMP_V;
-    }
+    lastSpaceTime = performance.now();
+    if (!flying && player.position.y <= 0.05) velY = JUMP_V;
+  }
+  // F — toggle fly mode
+  if (e.code === 'KeyF' && !specterMode && !possessing) {
+    flying = !flying;
+    if (flying) velY = 0;
   }
 });
 
