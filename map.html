@@ -95,6 +95,300 @@ canvas { display:block; }
   font:400 13px/1 system-ui,sans-serif; color:rgba(255,255,255,0.4); letter-spacing:0.2em;
   text-transform:uppercase;
 }
+
+/* ── VICTORY SCREEN ── */
+#victory-screen {
+  display:none; position:fixed; inset:0; z-index:200;
+  background:rgba(0,0,0,0.92);
+  align-items:center; justify-content:center; flex-direction:column; gap:0;
+  backdrop-filter:blur(8px);
+}
+#victory-screen.show { display:flex; }
+#victory-screen .vs-crown {
+  font-size:72px; line-height:1; margin-bottom:10px;
+  animation:vs-bounce 1s ease infinite alternate;
+}
+@keyframes vs-bounce {
+  from { transform:translateY(0) scale(1); }
+  to   { transform:translateY(-12px) scale(1.08); }
+}
+#victory-screen .vs-title {
+  font:900 64px/1 system-ui,sans-serif; letter-spacing:0.14em;
+  text-transform:uppercase; margin-bottom:6px;
+  background:linear-gradient(135deg,#ffe566,#ff9900,#ff4400);
+  -webkit-background-clip:text; -webkit-text-fill-color:transparent;
+  text-shadow:none;
+  filter:drop-shadow(0 0 30px rgba(255,160,0,0.7));
+}
+#victory-screen .vs-winner {
+  font:700 28px/1 system-ui,sans-serif; color:#fff; letter-spacing:0.06em;
+  margin-bottom:32px;
+  text-shadow:0 0 20px rgba(255,200,80,0.6);
+}
+#victory-screen .vs-divider {
+  width:320px; height:1px; background:rgba(255,255,255,0.12); margin-bottom:28px;
+}
+#victory-screen .vs-highlights-label {
+  font:600 10px/1 system-ui,sans-serif; letter-spacing:0.22em; color:rgba(255,255,255,0.3);
+  text-transform:uppercase; margin-bottom:14px;
+}
+#victory-screen .vs-highlights {
+  display:flex; flex-direction:column; gap:8px;
+  width:360px; margin-bottom:36px;
+}
+#victory-screen .vs-highlight-row {
+  background:rgba(255,255,255,0.05); border:1px solid rgba(255,255,255,0.09);
+  border-radius:10px; padding:9px 14px;
+  font:600 12px/1.4 system-ui,sans-serif; color:rgba(255,255,255,0.75);
+  border-left:3px solid #ff6644;
+}
+#victory-screen .vs-btn {
+  background:linear-gradient(135deg,#ffe566,#ff9900);
+  border:none; border-radius:14px; padding:14px 40px;
+  font:800 15px/1 system-ui,sans-serif; letter-spacing:0.1em;
+  text-transform:uppercase; color:#1a0a00; cursor:pointer;
+  box-shadow:0 4px 24px rgba(255,150,0,0.45);
+  transition:transform 0.12s, box-shadow 0.12s;
+}
+#victory-screen .vs-btn:hover {
+  transform:translateY(-2px);
+  box-shadow:0 8px 32px rgba(255,150,0,0.6);
+}
+
+/* ── SPECTER OVERLAY (eliminated player HUD) ── */
+#specter-hud {
+  display:none; position:fixed; top:0; left:0; right:0;
+  padding:10px 0 8px; text-align:center; z-index:60;
+  background:linear-gradient(180deg,rgba(0,80,160,0.55) 0%,transparent 100%);
+  pointer-events:none; user-select:none;
+  font:700 12px/1 system-ui,sans-serif; letter-spacing:0.18em;
+  color:rgba(120,200,255,0.8); text-transform:uppercase;
+}
+#specter-hud.show { display:block; }
+
+/* ── SPECTER POSSESSION MENU ── */
+#specter-menu {
+  display:none; position:fixed; top:50%; left:50%; transform:translate(-50%,-50%);
+  z-index:80; text-align:center;
+  background:rgba(0,20,40,0.92); border:2px solid rgba(80,180,255,0.5);
+  border-radius:16px; padding:28px 36px 22px; min-width:320px;
+  box-shadow:0 0 40px rgba(0,120,255,0.3), inset 0 0 30px rgba(0,60,120,0.15);
+}
+#specter-menu.show { display:block; }
+#specter-menu h2 {
+  margin:0 0 6px; font:700 18px/1 system-ui,sans-serif; color:#66ccff;
+  letter-spacing:0.12em; text-transform:uppercase;
+}
+#specter-menu p {
+  margin:0 0 18px; font:400 12px/1.4 system-ui,sans-serif; color:rgba(150,210,255,0.7);
+}
+#specter-menu .sp-btn {
+  display:block; width:100%; margin:8px 0; padding:14px 16px;
+  background:rgba(0,60,120,0.6); border:1px solid rgba(80,180,255,0.4);
+  border-radius:10px; color:#88ddff; font:700 14px system-ui,sans-serif;
+  cursor:pointer; text-align:left; transition:background 0.15s, border-color 0.15s;
+  letter-spacing:0.05em;
+}
+#specter-menu .sp-btn:hover {
+  background:rgba(0,100,200,0.7); border-color:rgba(100,200,255,0.8);
+  color:#fff;
+}
+#specter-menu .sp-btn .sp-icon { font-size:22px; margin-right:10px; vertical-align:middle; }
+#specter-menu .sp-btn .sp-desc {
+  display:block; margin-top:4px; font:400 11px/1.3 system-ui,sans-serif;
+  color:rgba(150,200,255,0.6);
+}
+#specter-menu .sp-btn.disabled {
+  opacity:0.35; pointer-events:none; cursor:default;
+}
+
+/* ── SPECTER POSSESSION HUD (shows what you're controlling) ── */
+#possess-hud {
+  display:none; position:fixed; bottom:80px; left:50%; transform:translateX(-50%);
+  z-index:65; padding:8px 22px; border-radius:8px;
+  background:rgba(0,40,80,0.8); border:1px solid rgba(80,180,255,0.4);
+  font:700 13px system-ui,sans-serif; color:#88ddff;
+  pointer-events:none; user-select:none; text-transform:uppercase;
+  letter-spacing:0.1em;
+}
+#possess-hud.show { display:block; }
+
+/* ── ELIM TOAST ── */
+#elim-toast {
+  position:fixed; top:80px; left:50%; transform:translateX(-50%);
+  z-index:70; pointer-events:none; display:flex; flex-direction:column; gap:6px;
+  align-items:center;
+}
+.elim-toast-row {
+  background:rgba(10,5,20,0.88); border:1px solid rgba(255,68,85,0.4);
+  border-radius:100px; padding:7px 20px;
+  font:700 12px/1 system-ui,sans-serif; color:#ff8888; letter-spacing:0.06em;
+  box-shadow:0 4px 18px rgba(255,50,50,0.2);
+  animation:elim-toast-in 0.3s ease, elim-toast-out 0.5s ease 3.5s forwards;
+}
+@keyframes elim-toast-in {
+  from { opacity:0; transform:translateY(-10px) scale(0.92); }
+  to   { opacity:1; transform:translateY(0) scale(1); }
+}
+@keyframes elim-toast-out {
+  from { opacity:1; }
+  to   { opacity:0; }
+}
+
+/* ── ANNOUNCEMENT OVERLAY ── */
+#announce-overlay {
+  position:fixed; inset:0; z-index:180;
+  display:flex; align-items:center; justify-content:center;
+  pointer-events:none; opacity:0;
+  transition:opacity 0.25s ease;
+}
+#announce-overlay.show { opacity:1; }
+#announce-text {
+  font:900 52px/1.2 system-ui,sans-serif; color:#fff;
+  letter-spacing:0.14em; text-transform:uppercase;
+  text-align:center; padding:0 40px;
+  text-shadow:0 0 60px rgba(255,255,255,0.5), 0 4px 20px rgba(0,0,0,0.8);
+  transform:scale(0.85); opacity:0;
+  animation:ann-in 0.35s ease forwards;
+}
+@keyframes ann-in {
+  0%   { transform:scale(1.3); opacity:0; }
+  60%  { transform:scale(0.97); opacity:1; }
+  100% { transform:scale(1); opacity:1; }
+}
+#announce-sub {
+  font:600 16px/1 system-ui,sans-serif; color:rgba(255,255,255,0.45);
+  letter-spacing:0.22em; text-transform:uppercase;
+  text-align:center; margin-top:14px;
+}
+#announce-text.countdown {
+  font-size:120px; letter-spacing:0.05em;
+  color:#ff4455; text-shadow:0 0 80px rgba(255,68,85,0.7), 0 0 160px rgba(255,68,85,0.3);
+}
+#announce-text.chaos {
+  color:#cc44ff; text-shadow:0 0 60px rgba(204,68,255,0.6);
+}
+#announce-text.death {
+  color:#ff4455; text-shadow:0 0 60px rgba(255,68,85,0.6);
+}
+#announce-text.victory {
+  color:#4dffb4; text-shadow:0 0 60px rgba(77,255,180,0.6);
+}
+
+/* ── GLOBAL TASK BAR (top-center) ── */
+#task-bar-wrap {
+  position:fixed; top:16px; left:50%; transform:translateX(-50%);
+  z-index:50; background:rgba(8,8,14,0.82); border:1px solid rgba(255,255,255,0.1);
+  border-radius:14px; padding:10px 18px 10px; min-width:220px; text-align:center;
+  pointer-events:none; user-select:none;
+  backdrop-filter:blur(14px) saturate(1.5);
+  box-shadow:0 4px 24px rgba(0,0,0,0.45), inset 0 1px 0 rgba(255,255,255,0.06);
+}
+#task-bar-label {
+  font:600 9px/1 system-ui,sans-serif; letter-spacing:0.18em;
+  color:rgba(255,255,255,0.35); text-transform:uppercase; margin-bottom:6px;
+}
+#task-bar-count {
+  font:800 18px/1 system-ui,sans-serif; color:#ffe566; letter-spacing:0.04em;
+  text-shadow:0 0 12px rgba(255,229,102,0.5); margin-bottom:7px;
+}
+#task-bar-fill-wrap {
+  height:5px; background:rgba(255,255,255,0.08); border-radius:4px; overflow:hidden;
+}
+#task-bar-fill {
+  height:100%; width:0%; border-radius:4px;
+  background:linear-gradient(90deg,#ffe566,#ff9900);
+  box-shadow:0 0 8px rgba(255,200,0,0.5);
+  transition:width 0.5s cubic-bezier(.4,0,.2,1), background 0.3s;
+}
+
+/* ── PERSONAL TASK PANEL (left side) ── */
+#task-panel {
+  position:fixed; right:20px; left:auto; bottom:20px; z-index:50;
+  background:rgba(8,8,14,0.82); border:1px solid rgba(255,255,255,0.09);
+  border-radius:14px; padding:12px 14px; min-width:220px; max-width:260px;
+  pointer-events:none; user-select:none;
+  backdrop-filter:blur(14px) saturate(1.5);
+  box-shadow:0 4px 24px rgba(0,0,0,0.45), inset 0 1px 0 rgba(255,255,255,0.05);
+}
+#task-panel-label {
+  font:600 9px/1 system-ui,sans-serif; letter-spacing:0.18em;
+  color:rgba(255,255,255,0.3); text-transform:uppercase; margin-bottom:9px;
+}
+.task-row {
+  display:flex; align-items:center; gap:8px; margin-bottom:7px;
+  font:600 11px/1.35 system-ui,sans-serif;
+  color:rgba(255,255,255,0.6); transition:color 0.3s;
+}
+.task-row:last-child { margin-bottom:0; }
+.task-row.done { color:rgba(255,255,255,0.28); text-decoration:line-through; }
+.task-check {
+  width:14px; height:14px; border-radius:4px; flex-shrink:0;
+  border:1.5px solid rgba(255,229,102,0.5);
+  background:transparent; display:flex; align-items:center; justify-content:center;
+  font-size:9px; transition:background 0.25s, border-color 0.25s;
+}
+.task-row.done .task-check {
+  background:#ffe566; border-color:#ffe566; color:#1a0a00;
+}
+
+/* ── TASK COMPLETE FLASH ── */
+#task-complete-toast {
+  position:fixed; bottom:200px; left:50%; transform:translateX(-50%);
+  z-index:180; pointer-events:none; display:flex; flex-direction:column;
+  align-items:center; gap:4px;
+}
+.tc-toast-row {
+  background:rgba(8,8,14,0.92); border:1px solid rgba(255,229,102,0.5);
+  border-radius:100px; padding:8px 22px;
+  font:700 12px/1 system-ui,sans-serif; color:#ffe566; letter-spacing:0.06em;
+  box-shadow:0 4px 18px rgba(255,200,0,0.25);
+  animation:tc-in 0.3s ease, tc-out 0.5s ease 3s forwards;
+}
+@keyframes tc-in  { from{opacity:0;transform:translateY(8px) scale(0.92)} to{opacity:1;transform:translateY(0) scale(1)} }
+@keyframes tc-out { from{opacity:1} to{opacity:0} }
+
+/* ── ALIENS WIN SCREEN ── */
+#aliens-win-screen {
+  display:none; position:fixed; inset:0; z-index:200;
+  background:rgba(0,0,0,0.95); align-items:center; justify-content:center;
+  flex-direction:column; gap:0; backdrop-filter:blur(8px);
+}
+#aliens-win-screen.show { display:flex; }
+#aliens-win-screen .aw-icon { font-size:72px; line-height:1; margin-bottom:12px; animation:vs-bounce 1s ease infinite alternate; }
+#aliens-win-screen .aw-title {
+  font:900 64px/1 system-ui,sans-serif; letter-spacing:0.14em; text-transform:uppercase;
+  margin-bottom:8px; color:#cc44ff;
+  text-shadow:0 0 40px rgba(200,68,255,0.8), 0 0 80px rgba(200,68,255,0.4);
+}
+#aliens-win-screen .aw-sub {
+  font:700 20px/1 system-ui,sans-serif; color:rgba(255,255,255,0.5);
+  letter-spacing:0.08em; margin-bottom:36px;
+}
+#aliens-win-screen .aw-btn {
+  background:linear-gradient(135deg,#cc44ff,#8800cc);
+  border:none; border-radius:14px; padding:14px 40px;
+  font:800 15px/1 system-ui,sans-serif; letter-spacing:0.1em;
+  text-transform:uppercase; color:#fff; cursor:pointer;
+  box-shadow:0 4px 24px rgba(200,68,255,0.45);
+  transition:transform 0.12s, box-shadow 0.12s;
+}
+#aliens-win-screen .aw-btn:hover { transform:translateY(-2px); box-shadow:0 8px 32px rgba(200,68,255,0.65); }
+
+/* ── TELEPORT ESCAPE SEQUENCE ── */
+#teleport-overlay {
+  display:none; position:fixed; inset:0; z-index:195; pointer-events:none;
+  background:rgba(77,255,180,0); transition:background 1.5s ease;
+  align-items:center; justify-content:center; flex-direction:column; gap:16px;
+}
+#teleport-overlay.show { display:flex; }
+#teleport-overlay.flash { background:rgba(77,255,180,0.95); }
+#teleport-overlay .to-text {
+  font:900 52px/1 system-ui,sans-serif; color:#fff; letter-spacing:0.2em;
+  text-transform:uppercase; text-shadow:0 0 60px rgba(255,255,255,0.8);
+  opacity:0; transition:opacity 0.8s ease;
+}
+#teleport-overlay.flash .to-text { opacity:1; }
 </style>
 </head>
 <body>
@@ -115,6 +409,77 @@ canvas { display:block; }
 <div id="challenge-flash">
   <div class="cf-text" id="cf-text">CHALLENGE</div>
   <div class="cf-sub">Entering challenge room...</div>
+</div>
+
+<!-- Victory Screen -->
+<div id="victory-screen">
+  <div class="vs-crown">👑</div>
+  <div class="vs-title">Victory</div>
+  <div class="vs-winner" id="vs-winner-name">Player wins!</div>
+  <div class="vs-divider"></div>
+  <div class="vs-highlights-label">Match Highlights</div>
+  <div class="vs-highlights" id="vs-highlights"></div>
+  <button class="vs-btn" onclick="window.location.href='lobby.html'">Return to Lobby</button>
+</div>
+
+<!-- Specter mode banner -->
+<div id="specter-hud">👻 Specter Mode — You are eliminated. Possess a monster to haunt survivors.</div>
+
+<!-- Specter possession selection menu -->
+<div id="specter-menu">
+  <h2>Choose Your Form</h2>
+  <p>Possess an entity to hunt the survivors</p>
+  <button class="sp-btn" id="sp-monster-btn" onclick="possessMonster()">
+    <span class="sp-icon">👾</span> Monster
+    <span class="sp-desc">Roam the ground and melee attack players. Click to strike.</span>
+  </button>
+  <button class="sp-btn" id="sp-ufo-btn" onclick="possessUFO()">
+    <span class="sp-icon">🛸</span> Alien Ship
+    <span class="sp-desc">Fly overhead and rain fire on survivors. Click to shoot.</span>
+  </button>
+</div>
+
+<!-- Possession active HUD -->
+<div id="possess-hud"></div>
+
+<!-- Elimination toasts -->
+<div id="elim-toast"></div>
+
+<!-- Global task progress bar -->
+<div id="task-bar-wrap">
+  <div id="task-bar-label">Mission Progress</div>
+  <div id="task-bar-count">0 / 0 Tasks</div>
+  <div id="task-bar-fill-wrap"><div id="task-bar-fill"></div></div>
+</div>
+
+<!-- Personal task checklist panel -->
+<div id="task-panel">
+  <div id="task-panel-label">Your Objectives</div>
+  <div id="task-panel-rows"></div>
+</div>
+
+<!-- Task complete toast -->
+<div id="task-complete-toast"></div>
+
+<!-- Aliens Win screen -->
+<div id="aliens-win-screen">
+  <div class="aw-icon">🛸</div>
+  <div class="aw-title">ALIENS WIN</div>
+  <div class="aw-sub">The planet has been nuked. All survivors eliminated.</div>
+  <button class="aw-btn" onclick="window.location.href='lobby.html'">Return to Lobby</button>
+</div>
+
+<!-- Teleport escape overlay -->
+<div id="teleport-overlay">
+  <div class="to-text">ESCAPING PLANET</div>
+</div>
+
+<!-- Announcement overlay -->
+<div id="announce-overlay">
+  <div style="display:flex;flex-direction:column;align-items:center">
+    <div id="announce-text"></div>
+    <div id="announce-sub"></div>
+  </div>
 </div>
 
 <script>
@@ -1241,6 +1606,17 @@ const teamBots = teamBotData.map((d,i)=>{
 let yaw=0, pitch=0.3;
 const CAM_DIST=9, CAM_H=4.5;
 function updateCam(){
+  if (possessing === 'ufo' && typeof ufo !== 'undefined' && ufo) {
+    // UFO possession: camera behind and above the UFO
+    const ux = ufo.group.position.x, uy = ufo.group.position.y, uz = ufo.group.position.z;
+    camera.position.set(
+      ux - Math.sin(yaw) * 20,
+      uy + 10 + pitch * 8,
+      uz - Math.cos(yaw) * 20
+    );
+    camera.lookAt(ux, uy, uz);
+    return;
+  }
   const {x,y,z}=player.position;
   camera.position.set(
     x - Math.sin(yaw)*CAM_DIST,
@@ -1292,7 +1668,17 @@ function blocked(nx,nz){
 // ═══════════════════════════════════════════════
 let flying = false;
 let velY = 0;
+let specterMode = false;
+let possessing = null;       // null | 'monster' | 'ufo' — early decl so animate() can read it
+let possessedMonster = null; // reference to the controlled monster
 const GRAVITY = 18;
+
+// ── Per-player lives + HP — declared early so animate() can read them ──
+const MAP_MAX_LIVES = 3;
+const HP_PER_LIFE   = 50;
+const mapPlayerLives = { 'You': MAP_MAX_LIVES };
+let   playerHP = HP_PER_LIFE;
+const botHP    = {}; // name → current HP within active life
 const JUMP_V  = 8;
 const FLY_SPD = 10;
 
@@ -1331,74 +1717,169 @@ const ITEM_SPAWN_COORDS = [
 const inventory = { houseCard:0, extraLife:0, speedBoots:0, shield:0 };
 const activeItems = []; // { mesh, halo, type, x, z, floatT }
 
+const TELEPORT_SPOTS = [
+  [30,-30],[-30,-30],[30,30],[-30,30],
+  [70,-20],[-70,-20],[70,20],[-70,20],
+  [0,-70],[0,70],[50,-80],[-50,-80],
+  [50,80],[-50,80],[90,-70],[-90,70],
+];
+
 function animate(){
   requestAnimationFrame(animate);
   const dt=Math.min(clock.getDelta(),0.05);
-  const spd=(K.ShiftLeft||K.ShiftRight)?(flying?28:14):5.5;
-  const fwd=(K.KeyW||K.ArrowUp?1:0)-(K.KeyS||K.ArrowDown?1:0);
-  const str=(K.KeyD||K.ArrowRight?1:0)-(K.KeyA||K.ArrowLeft?1:0);
 
-  // ── Horizontal movement ──
-  if(fwd||str){
-    const dx=Math.sin(yaw)*fwd+Math.cos(yaw)*str;
-    const dz=Math.cos(yaw)*fwd-Math.sin(yaw)*str;
-    const len=Math.hypot(dx,dz)||1;
-    const mx=dx/len*spd*dt, mz=dz/len*spd*dt;
-    // skip wall collision while flying high
-    const skipCol = flying && player.position.y > 3;
-    if(skipCol || !blocked(player.position.x+mx,player.position.z)) player.position.x+=mx;
-    if(skipCol || !blocked(player.position.x,player.position.z+mz)) player.position.z+=mz;
-    player.rotation.y=Math.atan2(dx/len,dz/len);
-    legT+=dt*spd*3.5;
-    legL.rotation.x= Math.sin(legT)*0.55;
-    legR.rotation.x=-Math.sin(legT)*0.55;
-  } else {
-    legL.rotation.x=legR.rotation.x=0;
-  }
+  // ── Player movement (skip when possessing — tickPossession handles entity control) ──
+  if (!possessing) {
+    const spd=(K.ShiftLeft||K.ShiftRight)?(flying?28:14):5.5;
+    const fwd=(K.KeyW||K.ArrowUp?1:0)-(K.KeyS||K.ArrowDown?1:0);
+    const str=(K.KeyD||K.ArrowRight?1:0)-(K.KeyA||K.ArrowLeft?1:0);
 
-  // ── Vertical movement ──
-  if(flying){
-    // Space = ascend, Ctrl = descend
-    if(K.Space)    velY =  FLY_SPD;
-    else if(K.ControlLeft||K.ControlRight) velY = -FLY_SPD;
-    else           velY = 0; // hover in place
-    player.position.y += velY * dt;
-    // land detection
-    if(player.position.y <= 0){ player.position.y = 0; flying = false; velY = 0; }
-  } else {
-    // gravity + jump
-    velY -= GRAVITY * dt;
-    player.position.y += velY * dt;
-    if(player.position.y <= 0){ player.position.y = 0; velY = 0; }
-  }
-
-  // world bounds cap (skip when inside an interior — interiors are at x=500+)
-  if (!insideInterior) {
-    player.position.x = Math.max(-125, Math.min(125, player.position.x));
-    player.position.z = Math.max(-125, Math.min(125, player.position.z));
-  }
-  player.position.y = Math.max(0, Math.min(120, player.position.y));
-
-  // ── team bots follow player ──
-  teamBots.forEach((g,i)=>{
-    const offset = { x: Math.cos(i*1.3+1)*2.5, z: Math.sin(i*1.3+1)*2.5 };
-    const tx = player.position.x + offset.x;
-    const tz = player.position.z + offset.z;
-    const dx = tx - g.position.x;
-    const dz = tz - g.position.z;
-    const dist = Math.hypot(dx,dz);
-    if(dist > 0.5){
-      const s = Math.min(dist*3, 6) * dt;
-      g.position.x += (dx/dist)*s;
-      g.position.z += (dz/dist)*s;
-      g.rotation.y = Math.atan2(dx,dz);
-      g._t += dt*5;
-      g._ll.rotation.x =  Math.sin(g._t)*0.55;
-      g._rl.rotation.x = -Math.sin(g._t)*0.55;
+    // ── Horizontal movement ──
+    if(fwd||str){
+      const dx=Math.sin(yaw)*fwd+Math.cos(yaw)*str;
+      const dz=Math.cos(yaw)*fwd-Math.sin(yaw)*str;
+      const len=Math.hypot(dx,dz)||1;
+      const mx=dx/len*spd*dt, mz=dz/len*spd*dt;
+      // skip wall collision while flying high
+      const skipCol = flying && player.position.y > 3;
+      if(skipCol || !blocked(player.position.x+mx,player.position.z)) player.position.x+=mx;
+      if(skipCol || !blocked(player.position.x,player.position.z+mz)) player.position.z+=mz;
+      player.rotation.y=Math.atan2(dx/len,dz/len);
+      legT+=dt*spd*3.5;
+      legL.rotation.x= Math.sin(legT)*0.55;
+      legR.rotation.x=-Math.sin(legT)*0.55;
     } else {
-      g._ll.rotation.x = g._rl.rotation.x = 0;
+      legL.rotation.x=legR.rotation.x=0;
     }
-    g.position.y = player.position.y;
+
+    // ── Vertical movement ──
+    if(flying){
+      // Space = ascend, Ctrl = descend
+      if(K.Space)    velY =  FLY_SPD;
+      else if(K.ControlLeft||K.ControlRight) velY = -FLY_SPD;
+      else           velY = 0; // hover in place
+      player.position.y += velY * dt;
+      // land detection
+      if(player.position.y <= 0){ player.position.y = 0; flying = false; velY = 0; }
+    } else {
+      // gravity + jump
+      velY -= GRAVITY * dt;
+      player.position.y += velY * dt;
+      if(player.position.y <= 0){ player.position.y = 0; velY = 0; }
+    }
+
+    // world bounds cap (skip when inside an interior — interiors are at x=500+)
+    if (!insideInterior) {
+      player.position.x = Math.max(-125, Math.min(125, player.position.x));
+      player.position.z = Math.max(-125, Math.min(125, player.position.z));
+    }
+    player.position.y = Math.max(0, Math.min(120, player.position.y));
+  }
+
+  // ── team bots — independent AI (or specter wander if eliminated) ──
+  teamBots.forEach((g, i) => {
+    const lives = mapPlayerLives[g._name] ?? MAP_MAX_LIVES;
+    const isElim = lives <= 0;
+
+    // Apply specter look once when first eliminated
+    if (isElim && !g._specterApplied) {
+      g._specterApplied = true;
+      g._wanderAngle = Math.random() * Math.PI * 2;
+      g.traverse(ch => {
+        if (ch.isMesh && ch.material) {
+          ch.material = ch.material.clone();
+          ch.material.transparent = true;
+          ch.material.opacity = 0.38;
+          ch.material.color && ch.material.color.setHex(0x44aaff);
+          ch.material.emissive && ch.material.emissive.setHex(0x0055cc);
+          ch.material.emissiveIntensity = 1.4;
+        }
+      });
+    }
+
+    if (isElim) {
+      g._wanderAngle = (g._wanderAngle || 0) + dt * 0.4;
+      g.position.x = Math.max(-120, Math.min(120, g.position.x + Math.cos(g._wanderAngle) * 2.5 * dt));
+      g.position.z = Math.max(-120, Math.min(120, g.position.z + Math.sin(g._wanderAngle) * 2.5 * dt));
+      g.position.y = 0.6 + Math.sin(performance.now() * 0.002 + i) * 0.3;
+      g._ll.rotation.x = g._rl.rotation.x = 0;
+      return;
+    }
+
+    // ── Initialise AI state once ──
+    if (!g._ai) {
+      g._ai = {
+        destX: (Math.random() - 0.5) * 200,
+        destZ: (Math.random() - 0.5) * 200,
+        idleTimer: 0,       // pause at destination before picking next
+        stuckTimer: 0,      // if not moving, steer around obstacle
+        steerOffset: 0,     // lateral nudge when stuck
+        speed: 3.5 + Math.random() * 1.5,
+      };
+    }
+    const ai = g._ai;
+
+    // Pick a new random destination from the known safe waypoints when close enough
+    const toDestX = ai.destX - g.position.x;
+    const toDestZ = ai.destZ - g.position.z;
+    const toDest  = Math.hypot(toDestX, toDestZ);
+
+    if (toDest < 2.5 || ai.idleTimer > 0) {
+      // Arrived — idle briefly then pick new destination
+      ai.idleTimer -= dt;
+      g._ll.rotation.x = g._rl.rotation.x = 0;
+      if (ai.idleTimer <= 0) {
+        const wp = TELEPORT_SPOTS[Math.floor(Math.random() * TELEPORT_SPOTS.length)];
+        ai.destX = wp[0] + (Math.random() - 0.5) * 12;
+        ai.destZ = wp[1] + (Math.random() - 0.5) * 12;
+        ai.idleTimer = 1.0 + Math.random() * 2.0; // 1–3s pause
+        ai.stuckTimer = 0;
+      }
+      return;
+    }
+
+    // Move toward destination
+    const nx = toDestX / toDest;
+    const nz = toDestZ / toDest;
+
+    // Lateral steering vector (perpendicular) for obstacle nudging
+    const lx = -nz * ai.steerOffset;
+    const lz =  nx * ai.steerOffset;
+
+    const spd = ai.speed;
+    const mx = (nx + lx) * spd * dt;
+    const mz = (nz + lz) * spd * dt;
+
+    const nextX = g.position.x + mx;
+    const nextZ = g.position.z + mz;
+
+    const hitX = blocked(nextX, g.position.z);
+    const hitZ = blocked(g.position.x, nextZ);
+
+    if (!hitX) g.position.x = nextX;
+    if (!hitZ) g.position.z = nextZ;
+
+    // Stuck detection — if both axes blocked, steer sideways and try a new dest soon
+    if (hitX && hitZ) {
+      ai.stuckTimer += dt;
+      if (ai.stuckTimer > 0.4) {
+        ai.steerOffset = (Math.random() - 0.5) * 3;
+        ai.stuckTimer = 0;
+        // Also just pick a new destination so they don't grind a wall forever
+        const wp = TELEPORT_SPOTS[Math.floor(Math.random() * TELEPORT_SPOTS.length)];
+        ai.destX = wp[0];
+        ai.destZ = wp[1];
+      }
+    } else {
+      ai.stuckTimer = 0;
+      ai.steerOffset *= 0.9; // decay steering when moving freely
+    }
+
+    g.position.y = 0;
+    g.rotation.y = Math.atan2(nx, nz);
+    g._t += dt * spd * 2.2;
+    g._ll.rotation.x =  Math.sin(g._t) * 0.55;
+    g._rl.rotation.x = -Math.sin(g._t) * 0.55;
   });
 
   // ── item pickup check ──
@@ -1408,6 +1889,7 @@ function animate(){
   renderer.render(scene,camera);
   if (typeof tickOutsideView === 'function') tickOutsideView();
   if (typeof tickMinimap === 'function') tickMinimap();
+  if (typeof tickSpecterBots === 'function') tickSpecterBots(dt);
 }
 animate();
 
@@ -1609,6 +2091,7 @@ function tickItems(dt) {
       const MAX_PER_TYPE = 3;
       if (inventory[item.type] >= MAX_PER_TYPE) continue; // full — can't pick up
       inventory[item.type]++;
+      taskStats.itemsPickedUp++;
       scene.remove(item.mesh);
       scene.remove(item.halo);
       activeItems.splice(i, 1);
@@ -1710,17 +2193,15 @@ _shuffled.slice(0, MAX_ACTIVE_ITEMS).forEach(([x, z], i) => {
 //  CHALLENGE ROOM TIMER
 // ═══════════════════════════════════════════════
 const CHALLENGE_INTERVAL = 45; // seconds
+const TOTAL_STAKES_COUNT = 12; // total possible stakes — when all applied, no more challenges
 let challengeTimer = CHALLENGE_INTERVAL;
 let challengePending = false;
+let allStakesApplied = false; // set true when all stakes are active
 
 // ── World stakes — active for all players ──
 const activeWorldStakes = [];
 
-// Per-player lives — 7 each to start; each life = 50 HP
-const MAP_MAX_LIVES = 7;
-const HP_PER_LIFE   = 50;
-const mapPlayerLives = { 'You': MAP_MAX_LIVES };
-let   playerHP = HP_PER_LIFE; // current HP within the active life
+// MAP_MAX_LIVES, HP_PER_LIFE, mapPlayerLives, playerHP, botHP — declared early above animate()
 
 // ── Player HP panel — sits left of item hotbar inside bottomHUD ──
 const playerHPEl = document.createElement('div');
@@ -1769,22 +2250,35 @@ healthBarsEl.style.cssText = `
   position:fixed; top:16px; left:20px; z-index:50;
   display:flex; flex-direction:column; gap:4px;
   pointer-events:none; user-select:none;
+  max-height:calc(100vh - 210px); overflow:hidden;
 `;
 document.body.appendChild(healthBarsEl);
 
 function renderPlayerHealthBar(name, lives, isYou) {
   if (isYou) return '';
+  const hp     = botHP[name] ?? HP_PER_LIFE;
+  const hpPct  = Math.round((Math.max(0, hp) / HP_PER_LIFE) * 100);
+  const elim   = lives <= 0;
+  const barCol = elim ? '#444' : hpPct > 50 ? '#4dffb4' : hpPct > 25 ? '#ffdd44' : '#ff4455';
   const hearts = Array.from({length: MAP_MAX_LIVES}, (_, i) =>
-    `<span style="font-size:9px;line-height:1;filter:${i < lives ? 'none' : 'grayscale(1) opacity(0.2)'}">❤️</span>`
+    `<span style="font-size:8px;line-height:1;filter:${i < lives ? 'none' : 'grayscale(1) opacity(0.15)'}">❤️</span>`
   ).join('');
   return `<div style="
-    background:rgba(8,8,14,0.78);border:1px solid rgba(255,255,255,0.07);
-    border-radius:8px;padding:5px 10px;
-    font:500 9px/1 system-ui,sans-serif;color:rgba(255,255,255,0.5);
-    backdrop-filter:blur(10px);display:flex;align-items:center;gap:7px;">
-    <span style="display:flex;align-items:center;gap:1px">${hearts}</span>
-    <span style="letter-spacing:0.04em">${name}</span>
-    ${lives <= 0 ? '<span style="color:#ff4455;font-size:8px;letter-spacing:0.08em">ELIM</span>' : ''}
+    background:rgba(8,8,14,0.82);border:1px solid rgba(255,255,255,0.07);
+    border-radius:10px;padding:6px 10px 5px;
+    font:600 9px/1 system-ui,sans-serif;color:rgba(255,255,255,0.55);
+    backdrop-filter:blur(10px);min-width:140px;">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:4px">
+      <span style="letter-spacing:0.04em;color:${elim?'#ff4455':'#fff'}">${name}</span>
+      ${elim
+        ? '<span style="color:#ff4455;font-size:8px;letter-spacing:0.08em">ELIM</span>'
+        : `<span style="color:${barCol};font-size:9px;font-weight:800">${hp}<span style="color:rgba(255,255,255,0.22);font-weight:400">/${HP_PER_LIFE}</span></span>`
+      }
+    </div>
+    <div style="background:rgba(255,255,255,0.07);border-radius:4px;height:4px;overflow:hidden;margin-bottom:4px">
+      <div style="height:100%;width:${hpPct}%;background:${barCol};border-radius:4px;transition:width 0.3s,background 0.3s"></div>
+    </div>
+    <div style="display:flex;gap:1px">${hearts}</div>
   </div>`;
 }
 
@@ -1893,6 +2387,241 @@ function showDebuffBanner(debuffs) {
   setTimeout(() => el.remove(), 6000);
 }
 
+// ═══════════════════════════════════════════════
+//  TASK SYSTEM
+// ═══════════════════════════════════════════════
+
+const TASKS_PER_PLAYER = 5;
+
+const TASK_POOL = [
+  { id:'visit3',    label:'Visit 3 different buildings',       check: s => s.buildingsVisited >= 3 },
+  { id:'pickup2',   label:'Pick up 2 supply items',            check: s => s.itemsPickedUp >= 2 },
+  { id:'survive90', label:'Survive 90 seconds outside',        check: s => s.outsideSeconds >= 90 },
+  { id:'nodam60',   label:'Go 60 s without taking damage',     check: s => s.noDamageSeconds >= 60 },
+  { id:'nearally',  label:'Stand near a survivor for 15 s',    check: s => s.nearAllySeconds >= 15 },
+  { id:'visit5',    label:'Visit 5 different buildings',       check: s => s.buildingsVisited >= 5 },
+  { id:'pickup4',   label:'Pick up 4 supply items',            check: s => s.itemsPickedUp >= 4 },
+  { id:'survive3m', label:'Survive 3 minutes',                 check: s => s.matchSeconds >= 180 },
+  { id:'sprint30',  label:'Sprint for 30 seconds total',       check: s => s.sprintSeconds >= 30 },
+  { id:'enterexit', label:'Enter and exit 2 buildings',        check: s => s.buildingExits >= 2 },
+  { id:'reachnorth',label:'Reach the north edge of the map',   check: s => s.reachedNorth },
+  { id:'reachsouth',label:'Reach the south edge of the map',   check: s => s.reachedSouth },
+  { id:'survive5m', label:'Survive 5 minutes',                 check: s => s.matchSeconds >= 300 },
+  { id:'pickup1',   label:'Pick up 1 supply item',             check: s => s.itemsPickedUp >= 1 },
+  { id:'nodam30',   label:'Go 30 s without taking damage',     check: s => s.noDamageSeconds >= 30 },
+];
+
+// ── per-player stat counters that tasks are checked against ──
+const taskStats = {
+  buildingsVisited: 0,   // unique building IDs entered
+  buildingsVisitedSet: new Set(),
+  itemsPickedUp: 0,
+  outsideSeconds: 0,
+  noDamageSeconds: 0,
+  nearAllySeconds: 0,
+  matchSeconds: 0,
+  sprintSeconds: 0,
+  buildingExits: 0,
+  reachedNorth: false,
+  reachedSouth: false,
+};
+
+// ── assigned tasks for "You" ──
+let myTasks = [];         // array of task objects from TASK_POOL
+let myTaskDone = [];      // parallel bool array
+
+// ── global counters ──
+let globalTasksNeeded = 0;  // total tasks across all alive players at match start
+let globalTasksDone   = 0;  // completed tasks so far
+
+let taskSystemReady = false;
+let aliensWinShown  = false;
+let escapingPlanet  = false;
+
+function initTaskSystem() {
+  const allNames = ['You', ...teamBotData.map(d => d.name)];
+  const aliveCount = allNames.filter(n => (mapPlayerLives[n] ?? MAP_MAX_LIVES) > 0).length;
+
+  // Shuffle pool and pick TASKS_PER_PLAYER unique tasks for the local player
+  const shuffled = [...TASK_POOL].sort(() => Math.random() - 0.5);
+  myTasks    = shuffled.slice(0, TASKS_PER_PLAYER);
+  myTaskDone = myTasks.map(() => false);
+
+  // Global bar: every alive player has TASKS_PER_PLAYER tasks
+  globalTasksNeeded = aliveCount * TASKS_PER_PLAYER;
+  globalTasksDone   = 0;
+
+  taskSystemReady = true;
+  renderTaskPanel();
+  updateTaskBar();
+}
+
+function renderTaskPanel() {
+  const rowsEl = document.getElementById('task-panel-rows');
+  if (!rowsEl) return;
+  rowsEl.innerHTML = myTasks.map((t, i) => {
+    const done = myTaskDone[i];
+    return `<div class="task-row${done ? ' done' : ''}" id="task-row-${i}">
+      <div class="task-check">${done ? '✓' : ''}</div>
+      <span>${t.label}</span>
+    </div>`;
+  }).join('');
+}
+
+function updateTaskBar() {
+  const countEl = document.getElementById('task-bar-count');
+  const fillEl  = document.getElementById('task-bar-fill');
+  if (!countEl || !fillEl) return;
+  const pct = globalTasksNeeded > 0 ? Math.min(100, (globalTasksDone / globalTasksNeeded) * 100) : 0;
+  countEl.textContent = `${globalTasksDone} / ${globalTasksNeeded} Tasks`;
+  fillEl.style.width  = pct + '%';
+  if (pct >= 100) {
+    fillEl.style.background = 'linear-gradient(90deg,#4dffb4,#00ff88)';
+    fillEl.style.boxShadow  = '0 0 12px rgba(77,255,180,0.7)';
+  }
+}
+
+function showTaskCompleteToast(label) {
+  const el = document.getElementById('task-complete-toast');
+  if (!el) return;
+  const row = document.createElement('div');
+  row.className = 'tc-toast-row';
+  row.textContent = '✓ ' + label;
+  el.appendChild(row);
+  setTimeout(() => { if (row.parentNode) row.parentNode.removeChild(row); }, 3600);
+}
+
+function checkTasks() {
+  if (!taskSystemReady || escapingPlanet || aliensWinShown || victoryShown) return;
+  taskStats.matchSeconds = matchElapsed;
+
+  let anyNew = false;
+  myTasks.forEach((t, i) => {
+    if (myTaskDone[i]) return;
+    if (t.check(taskStats)) {
+      myTaskDone[i] = true;
+      globalTasksDone++;
+      anyNew = true;
+      showTaskCompleteToast(t.label);
+      matchLog(`✅ Task complete: ${t.label}`, '#ffe566');
+      pushHighlight(`✅ ${t.label}`);
+    }
+  });
+
+  if (anyNew) {
+    renderTaskPanel();
+    updateTaskBar();
+    if (globalTasksDone >= globalTasksNeeded) {
+      triggerEscape();
+    }
+  }
+}
+
+// Called when a player is eliminated — shrink the global goal
+function onPlayerEliminatedTask(name) {
+  if (!taskSystemReady) return;
+  // Count how many of that player's tasks would still be pending
+  // For bots we estimate TASKS_PER_PLAYER remaining (we don't track per-bot tasks individually)
+  const pendingRemoved = name === 'You'
+    ? myTaskDone.filter(d => !d).length
+    : TASKS_PER_PLAYER;   // bots assumed to have full task load remaining
+  globalTasksNeeded = Math.max(globalTasksDone, globalTasksNeeded - pendingRemoved);
+  updateTaskBar();
+  matchLog(`📉 Global task goal reduced to ${globalTasksNeeded} — ${name} eliminated`, '#ff8866');
+  // If survivors just hit goal after elimination, escape
+  if (globalTasksDone >= globalTasksNeeded && globalTasksNeeded > 0) {
+    triggerEscape();
+  }
+}
+
+// ── WIN: all tasks done — teleport survivors out ──
+function triggerEscape() {
+  if (escapingPlanet || victoryShown || aliensWinShown) return;
+  escapingPlanet = true;
+  victoryShown   = true;
+
+  matchLog('🚀 ALL TASKS COMPLETE — ESCAPING THE PLANET!', '#4dffb4');
+  if (typeof ANN !== 'undefined' && ANN.enqueue) {
+    ANN.enqueue('ESCAPE!', 4, { sub: 'All tasks complete — teleporting to safety!', cls: 'victory' });
+  }
+
+  const overlay = document.getElementById('teleport-overlay');
+  if (overlay) {
+    overlay.classList.add('show');
+    setTimeout(() => overlay.classList.add('flash'), 100);
+  }
+
+  setTimeout(() => {
+    // Show the standard victory screen with custom text
+    const winnerEl = document.getElementById('vs-winner-name');
+    const hlEl     = document.getElementById('vs-highlights');
+    const crownEl  = document.querySelector('#victory-screen .vs-crown');
+    const titleEl  = document.querySelector('#victory-screen .vs-title');
+    if (winnerEl) winnerEl.textContent = 'Survivors escaped the planet!';
+    if (crownEl)  crownEl.textContent  = '🚀';
+    if (titleEl)  { titleEl.textContent = 'ESCAPED'; titleEl.style.background = 'linear-gradient(135deg,#4dffb4,#00ff88)'; }
+    const highlights = [
+      `${globalTasksDone} tasks completed`,
+      `${Math.floor(matchElapsed / 60)}m ${Math.floor(matchElapsed % 60)}s match duration`,
+      ...matchHighlights.slice(-3),
+    ];
+    if (hlEl) hlEl.innerHTML = highlights.map(h => `<div class="vs-highlight-row">${h}</div>`).join('');
+    const victoryScreen = document.getElementById('victory-screen');
+    if (victoryScreen) victoryScreen.classList.add('show');
+    const overlayEl = document.getElementById('teleport-overlay');
+    if (overlayEl) overlayEl.classList.remove('show', 'flash');
+  }, 2800);
+}
+
+// ── LOSE: all stakes activated — aliens nuke the planet ──
+function triggerAliensWin() {
+  if (aliensWinShown || escapingPlanet || victoryShown) return;
+  aliensWinShown = true;
+  victoryShown   = true;
+
+  matchLog('☠️ ALL STAKES ACTIVE — ALIENS NUKE THE PLANET! Everyone is eliminated.', '#cc44ff');
+  if (typeof ANN !== 'undefined' && ANN.enqueue) {
+    ANN.enqueue('ALIENS WIN', 5, { sub: 'The planet has been nuked. All survivors eliminated.' });
+  }
+
+  setTimeout(() => {
+    const awEl = document.getElementById('aliens-win-screen');
+    if (awEl) awEl.classList.add('show');
+  }, 2000);
+}
+
+// ── Per-frame task stat updates (called from animate loop) ──
+let _taskTickAcc = 0;
+function tickTaskStats(dt) {
+  if (!taskSystemReady || specterMode) return;
+  _taskTickAcc += dt;
+  if (_taskTickAcc < 0.5) return; // update at 2 fps — cheap enough
+  const tick = _taskTickAcc;
+  _taskTickAcc = 0;
+
+  // Outside seconds (only when alive and outside)
+  if (!insideInterior) taskStats.outsideSeconds += tick;
+
+  // Sprint seconds
+  if ((K['ShiftLeft'] || K['ShiftRight']) && !insideInterior) taskStats.sprintSeconds += tick;
+
+  // Near-ally seconds (within 12 units of any alive bot)
+  let nearAlly = false;
+  for (const g of teamBots) {
+    if ((mapPlayerLives[g._name] ?? MAP_MAX_LIVES) <= 0) continue;
+    if (Math.hypot(player.position.x - g.position.x, player.position.z - g.position.z) < 12) {
+      nearAlly = true; break;
+    }
+  }
+  if (nearAlly) taskStats.nearAllySeconds += tick;
+
+  // Map edge checks
+  if (player.position.z < -100) taskStats.reachedNorth = true;
+  if (player.position.z >  100) taskStats.reachedSouth = true;
+
+  checkTasks();
+}
+
 // Check if we're returning from challenge — deferred so all declarations
 // (stakes, buildUFO, alienBanner, etc.) are fully initialized first
 function restoreFromChallenge() {
@@ -1922,8 +2651,35 @@ function restoreFromChallenge() {
   challengeTimer = CHALLENGE_INTERVAL;
 
   if (s.playerLives) {
+    // Detect newly eliminated bots before merging
+    const prevLives = { ...mapPlayerLives };
     Object.assign(mapPlayerLives, s.playerLives);
     updateAllHealthBars();
+
+    // Show elimination toasts for anyone who just hit 0
+    Object.keys(s.playerLives).forEach(name => {
+      const wasAlive = (prevLives[name] ?? MAP_MAX_LIVES) > 0;
+      const nowDead  = s.playerLives[name] <= 0;
+      if (wasAlive && nowDead && name !== 'You') {
+        setTimeout(() => showElimToast(name), 400);
+      }
+    });
+
+    // Reset bot HP to full for anyone still alive (lives loss is tracked, not HP)
+    Object.keys(s.playerLives).forEach(name => {
+      if (s.playerLives[name] > 0) botHP[name] = HP_PER_LIFE;
+    });
+
+    // Re-enter specter mode if player was eliminated before the challenge
+    if ((s.playerLives['You'] ?? MAP_MAX_LIVES) <= 0 && !specterMode) {
+      playerHP = 0;
+      updateAllHealthBars();
+      showWarn('💀 YOU ARE ELIMINATED', 99);
+      setTimeout(enterSpecterMode, 800);
+    }
+
+    // Check if game is over
+    setTimeout(checkVictory, 600);
   }
 
   const newWorldStakes = s.worldStakes || [];
@@ -1934,6 +2690,36 @@ function restoreFromChallenge() {
     }
   });
   if (newWorldStakes.length) showWorldStakeBanner(newWorldStakes);
+
+  // Restore task system state
+  if (s.taskState) {
+    const ts = s.taskState;
+    // Rebuild myTasks from saved IDs (preserves assigned task set across challenge)
+    if (ts.myTaskIds && ts.myTaskIds.length) {
+      myTasks    = ts.myTaskIds.map(id => TASK_POOL.find(t => t.id === id)).filter(Boolean);
+      myTaskDone = ts.myTaskDone ? [...ts.myTaskDone] : myTasks.map(() => false);
+    }
+    globalTasksNeeded = ts.globalTasksNeeded ?? globalTasksNeeded;
+    globalTasksDone   = ts.globalTasksDone   ?? globalTasksDone;
+    if (ts.taskStats) {
+      const st = ts.taskStats;
+      taskStats.buildingsVisited  = st.buildingsVisited  ?? 0;
+      taskStats.itemsPickedUp     = st.itemsPickedUp     ?? 0;
+      taskStats.outsideSeconds    = st.outsideSeconds    ?? 0;
+      taskStats.noDamageSeconds   = st.noDamageSeconds   ?? 0;
+      taskStats.nearAllySeconds   = st.nearAllySeconds   ?? 0;
+      taskStats.sprintSeconds     = st.sprintSeconds     ?? 0;
+      taskStats.buildingExits     = st.buildingExits     ?? 0;
+      taskStats.reachedNorth      = st.reachedNorth      ?? false;
+      taskStats.reachedSouth      = st.reachedSouth      ?? false;
+      if (st.buildingsVisitedArr) {
+        taskStats.buildingsVisitedSet = new Set(st.buildingsVisitedArr);
+      }
+    }
+    taskSystemReady = true;
+    renderTaskPanel();
+    updateTaskBar();
+  }
 }
 
 function saveMapState() {
@@ -1953,16 +2739,42 @@ function saveMapState() {
     botData: teamBotData,
     roster,
     groundItems: activeItems.map(it => ({ type: it.type, x: it.x, z: it.z })),
+    prevLives: { ...mapPlayerLives },     // snapshot before challenge so newly-eliminated can be detected
     playerLives: { ...mapPlayerLives },   // persist lives across challenges
     worldStakes: [...activeWorldStakes],  // persist world stakes across challenges
     challengeTimer,                       // persist remaining time so it doesn't reset to full
     matchElapsed,                         // persist match elapsed so timer doesn't reset on return
+    // task system state
+    taskState: {
+      myTaskIds:        myTasks.map(t => t.id),
+      myTaskDone:       [...myTaskDone],
+      globalTasksNeeded,
+      globalTasksDone,
+      taskStats: {
+        buildingsVisited:    taskStats.buildingsVisited,
+        buildingsVisitedArr: [...taskStats.buildingsVisitedSet],
+        itemsPickedUp:       taskStats.itemsPickedUp,
+        outsideSeconds:      taskStats.outsideSeconds,
+        noDamageSeconds:     taskStats.noDamageSeconds,
+        nearAllySeconds:     taskStats.nearAllySeconds,
+        sprintSeconds:       taskStats.sprintSeconds,
+        buildingExits:       taskStats.buildingExits,
+        reachedNorth:        taskStats.reachedNorth,
+        reachedSouth:        taskStats.reachedSouth,
+      },
+    },
   };
   localStorage.setItem('mapState', JSON.stringify(state));
 }
 
 function launchChallengeRoom() {
   if (challengePending) return;
+  // Don't launch if all stakes are already applied
+  if (activeWorldStakes.length >= TOTAL_STAKES_COUNT) {
+    allStakesApplied = true;
+    challengeTimer = CHALLENGE_INTERVAL;
+    return;
+  }
   challengePending = true;
   saveMapState();
   const flash = document.getElementById('challenge-flash');
@@ -1983,6 +2795,19 @@ function tickMatchTimer(dt) {
 // ── update timer each frame (called from animate) ──
 function tickChallengeTimer(dt) {
   if (challengePending) return;
+
+  // All stakes applied — aliens nuke the planet
+  if (allStakesApplied) return;
+  if (activeWorldStakes.length >= TOTAL_STAKES_COUNT && !allStakesApplied) {
+    allStakesApplied = true;
+    const ctWrap = document.getElementById('ct-num');
+    if (ctWrap && ctWrap.parentElement) ctWrap.parentElement.style.display = 'none';
+    matchLog('☠️ ALL STAKES ACTIVE — ALIENS NUKING THE PLANET!', '#cc44ff');
+    if (typeof ANN !== 'undefined' && ANN.enqueue) ANN.enqueue('NUKE INCOMING', 5, { sub: 'All stakes activated — aliens are destroying the planet!' });
+    setTimeout(triggerAliensWin, 3000);
+    return;
+  }
+
   challengeTimer -= dt;
 
   const secs    = Math.max(0, challengeTimer);
@@ -2399,6 +3224,11 @@ function enterInterior(zoneId, doorX, doorZ) {
     insideInterior = true;
     currentInteriorId = zoneId;
     interiorCooldown = 2.0;
+    // Track unique building visits for tasks
+    if (!taskStats.buildingsVisitedSet.has(zoneId)) {
+      taskStats.buildingsVisitedSet.add(zoneId);
+      taskStats.buildingsVisited = taskStats.buildingsVisitedSet.size;
+    }
     // Spawn a few units inside the room, away from the exit trigger
     player.position.set(cx, 0, cz + 1.5);
     yaw = Math.PI; // face north (into the room)
@@ -2419,6 +3249,7 @@ function exitInterior() {
     insideInterior = false;
     currentInteriorId = -1;
     interiorCooldown = 2.0;
+    taskStats.buildingExits++;
     houseHPBarWrap.style.display = 'none';
     player.position.copy(exteriorPos);
     // push player outward from the door face, well clear of the building collider
@@ -2884,14 +3715,28 @@ function tickMonsters(dt) {
 
   for (let i = monsters.length - 1; i >= 0; i--) {
     const m = monsters[i];
+    // Skip AI for player-possessed monster
+    if (m.possessed) { continue; }
     m.attackCooldown = Math.max(0, m.attackCooldown - dt);
 
-    const dx = player.position.x - m.x;
-    const dz = player.position.z - m.z;
-    const dist = Math.hypot(dx, dz);
+    // Find nearest alive target: player (if not specter) or any alive bot
+    let targetX = player.position.x, targetZ = player.position.z, targetIsPlayer = !specterMode;
+    let bestDist = specterMode ? Infinity : Math.hypot(player.position.x - m.x, player.position.z - m.z);
+    teamBots.forEach(g => {
+      if ((mapPlayerLives[g._name] ?? MAP_MAX_LIVES) <= 0) return;
+      const bd = Math.hypot(g.position.x - m.x, g.position.z - m.z);
+      if (bd < bestDist) { bestDist = bd; targetX = g.position.x; targetZ = g.position.z; targetIsPlayer = false; }
+    });
 
-    if (dist < aggroRange && !insideInterior) {
-      // Removed close-range speed burst — already fast enough at base speed
+    const dx = targetX - m.x;
+    const dz = targetZ - m.z;
+    const dist = Math.hypot(dx, dz);
+    m._targetX = targetX; m._targetZ = targetZ; // store for charge direction
+
+    // Charge + explode — returns true while charging (skip normal movement)
+    const isCharging = tickMonsterCharge(m, dt, dist);
+
+    if (!isCharging && dist < aggroRange && !insideInterior) {
       const spd = MONSTER_SPEED * spdMult;
       const nx = dx / dist, nz = dz / dist;
       m.x += nx * spd * dt;
@@ -2902,14 +3747,19 @@ function tickMonsters(dt) {
       m.group.position.y = Math.sin(m.alertTimer * 8) * 0.08;
     }
 
-    if (dist < 8 && !insideInterior) {
-      const intensity = (1 - dist / 8) * 0.18;
+    // Purple proximity flash only for player (skip if specter)
+    const playerDist = Math.hypot(player.position.x - m.x, player.position.z - m.z);
+    if (playerDist < 8 && !insideInterior && !specterMode) {
+      const intensity = (1 - playerDist / 8) * 0.18;
       strikeFlash.style.background = `rgba(80,0,80,${intensity.toFixed(2)})`;
     }
 
     if (dist < MONSTER_DAMAGE_RANGE && m.attackCooldown <= 0 && !insideInterior) {
       m.attackCooldown = stakes.monstersFrequent ? 1.4 : 2.2;
-      takeDamage('monster');
+      if (targetIsPlayer) {
+        takeDamage('monster');
+      }
+      // Bot damage is handled in tickBotMonsterDamage per-bot
     }
 
     // When player is inside a house, monsters close to that building pound the walls
@@ -2935,6 +3785,65 @@ function tickMonsters(dt) {
 
   const anyClose = monsters.some(m => Math.hypot(player.position.x - m.x, player.position.z - m.z) < 8);
   if (!anyClose) strikeFlash.style.background = 'rgba(0,0,0,0)';
+
+  // Bots also take damage from nearby monsters
+  tickBotMonsterDamage(dt);
+}
+
+function tickBotMonsterDamage(dt) {
+  if (!monsters.length) return;
+  teamBots.forEach(g => {
+    const name = g._name;
+    if ((mapPlayerLives[name] ?? MAP_MAX_LIVES) <= 0) return; // already eliminated
+    if (botHP[name] === undefined) botHP[name] = HP_PER_LIFE;
+    if (!g._monsterHitCooldown) g._monsterHitCooldown = 0;
+    g._monsterHitCooldown = Math.max(0, g._monsterHitCooldown - dt);
+    if (g._monsterHitCooldown > 0) return;
+
+    for (const m of monsters) {
+      const dist = Math.hypot(g.position.x - m.x, g.position.z - m.z);
+      if (dist < MONSTER_DAMAGE_RANGE + 0.5) {
+        g._monsterHitCooldown = stakes.monstersFrequent ? 1.4 : 2.2;
+        botTakeDamage(name, g, 'monster');
+        break;
+      }
+    }
+  });
+}
+
+function botTakeDamage(name, g, source) {
+  if (botHP[name] === undefined) botHP[name] = HP_PER_LIFE;
+  botHP[name] -= DAMAGE_PER_HIT;
+
+  if (botHP[name] > 0) {
+    updateAllHealthBars();
+    matchLog(`⚠️ ${name} hit by ${source === 'monster' ? 'a monster' : source} (${botHP[name]}hp)`, '#ffaa44');
+    return;
+  }
+
+  // Lost a life
+  botHP[name] = HP_PER_LIFE;
+  const livesBefore = mapPlayerLives[name] ?? MAP_MAX_LIVES;
+  mapPlayerLives[name] = Math.max(0, livesBefore - 1);
+  updateAllHealthBars();
+
+  if (mapPlayerLives[name] <= 0) {
+    matchLog(`💀 ${name} was eliminated by ${source === 'monster' ? 'a monster' : source}!`, '#ff4455');
+    showElimToast(name);
+    // Push bot away from monsters so specter wander starts cleanly
+    g.position.set(
+      (Math.random() - 0.5) * 60,
+      0,
+      (Math.random() - 0.5) * 60
+    );
+    setTimeout(checkVictory, 600);
+  } else {
+    matchLog(`💔 ${name} lost a life to ${source === 'monster' ? 'a monster' : source} (${mapPlayerLives[name]} left)`, '#ff6644');
+    // Respawn bot at a random safe spot
+    const wp = TELEPORT_SPOTS[Math.floor(Math.random() * TELEPORT_SPOTS.length)];
+    g.position.set(wp[0], 0, wp[1]);
+    if (g._ai) { g._ai.destX = wp[0]; g._ai.destZ = wp[1]; g._ai.idleTimer = 1; }
+  }
 }
 
 // ══════ UFO ══════
@@ -3010,6 +3919,18 @@ function removeUFO() {
 
 function tickUFO(dt) {
   if (!ufo) return;
+
+  // Skip all AI when player possesses the UFO
+  if (possessing === 'ufo') {
+    // Just bob and spin the ring
+    ufo.group.position.y = 22 + Math.sin(Date.now() * 0.0009) * 2;
+    ufo.ringGroup.rotation.y += dt * 2.0;
+    ufo.beamMat.opacity = 0;
+    // Tick player-fired bolts that target bots
+    tickPlayerFiredBolts(dt);
+    return;
+  }
+
   const g = ufo.group;
 
   // Always bob gently
@@ -3021,84 +3942,46 @@ function tickUFO(dt) {
   ufo.stateTimer -= dt;
   ufo.monsterSpawnTimer -= dt;
 
-  // UFO plasma bolt shooting — fires at player regardless of UFO state
+  // UFO plasma bolt shooting — pick target: player or random alive bot if specter
   ufo.shootTimer -= dt;
   if (ufo.shootTimer <= 0) {
     ufo.shootTimer = 2.5 + Math.random() * 1.5;
-    // Large bright bolt so it's clearly visible descending from height
-    const boltMat = new THREE.MeshBasicMaterial({ color: 0xff2200, fog: false });
-    const boltMesh = new THREE.Mesh(new THREE.SphereGeometry(1.0, 8, 8), boltMat);
-    // Spawn at bottom of UFO, not center
-    boltMesh.position.set(g.position.x, g.position.y - 6, g.position.z);
-    scene.add(boltMesh);
-    // Aim toward player with some spread — lead slightly ahead of current pos
-    const tx = player.position.x, tz = player.position.z, ty = 1.5;
-    const spread = 6; // horizontal inaccuracy radius
-    const sx = tx + (Math.random() - 0.5) * spread;
-    const sz = tz + (Math.random() - 0.5) * spread;
-    const dx = sx - boltMesh.position.x, dy = ty - boltMesh.position.y, dz = sz - boltMesh.position.z;
-    const len = Math.sqrt(dx*dx + dy*dy + dz*dz) || 1;
-    const BOLT_SPEED = 22;
-    ufo.projectiles.push({
-      mesh: boltMesh,
-      vx: (dx / len) * BOLT_SPEED,
-      vy: (dy / len) * BOLT_SPEED,
-      vz: (dz / len) * BOLT_SPEED,
-      life: 4.0,
-    });
-  }
-  // Tick existing plasma bolts — homing: re-steer toward player each frame
-  for (let i = ufo.projectiles.length - 1; i >= 0; i--) {
-    const b = ufo.projectiles[i];
-    b.life -= dt;
 
-    // Gently steer toward current player position (homing factor)
-    const BOLT_SPEED = 22;
-    const HOMING = 1.2; // reduced — bolts steer gently, a moving player can dodge
-    const tdx = player.position.x - b.mesh.position.x;
-    const tdy = 1.5 - b.mesh.position.y;
-    const tdz = player.position.z - b.mesh.position.z;
-    const tlen = Math.sqrt(tdx*tdx + tdy*tdy + tdz*tdz) || 1;
-    b.vx += (tdx / tlen) * BOLT_SPEED * HOMING * dt;
-    b.vy += (tdy / tlen) * BOLT_SPEED * HOMING * dt;
-    b.vz += (tdz / tlen) * BOLT_SPEED * HOMING * dt;
-    // Clamp to max speed
-    const spd = Math.sqrt(b.vx*b.vx + b.vy*b.vy + b.vz*b.vz);
-    if (spd > BOLT_SPEED) { b.vx *= BOLT_SPEED/spd; b.vy *= BOLT_SPEED/spd; b.vz *= BOLT_SPEED/spd; }
-
-    b.mesh.position.x += b.vx * dt;
-    b.mesh.position.y += b.vy * dt;
-    b.mesh.position.z += b.vz * dt;
-
-    // Flicker red/orange
-    b.mesh.material.color.setHex((Math.sin(Date.now() * 0.03 + i) > 0) ? 0xff2200 : 0xff8800);
-
-    // Hit: within 3 units horizontally when bolt is at player height (0–4), or full 3D within 2.5
-    const hdist = Math.hypot(b.mesh.position.x - player.position.x, b.mesh.position.z - player.position.z);
-    const hit = (b.mesh.position.y >= -1 && b.mesh.position.y <= 4 && hdist < 3.0)
-             || Math.hypot(hdist, b.mesh.position.y - 1.5) < 2.5;
-    if (hit && !insideInterior) {
-      takeDamage('aerial');
-      scene.remove(b.mesh);
-      ufo.projectiles.splice(i, 1);
-    } else if (b.mesh.position.y < 2 || b.life <= 0) {
-      // bolt hit the ground — check for house damage
-      if (stakes.houseDamageable && b.mesh.position.y < 2) {
-        // If player is inside, bolt was aimed at interior-space coords (X~500+),
-        // so use currentInteriorId directly rather than spatial lookup
-        if (insideInterior && currentInteriorId >= 0) {
-          damageHouse(currentInteriorId, 25);
-        } else {
-          const groundZone = findBuildingAtPoint(b.mesh.position.x, b.mesh.position.z);
-          if (groundZone >= 0) damageHouse(groundZone, 8);
-        }
+    // Pick a target — player if alive, otherwise a random alive bot
+    let tx, tz;
+    if (specterMode) {
+      const aliveBots = teamBots.filter(g => (mapPlayerLives[g._name] ?? MAP_MAX_LIVES) > 0);
+      if (!aliveBots.length) { /* no targets */ } else {
+        const t = aliveBots[Math.floor(Math.random() * aliveBots.length)];
+        tx = t.position.x; tz = t.position.z;
       }
-      scene.remove(b.mesh);
-      ufo.projectiles.splice(i, 1);
-      scene.remove(b.mesh);
-      ufo.projectiles.splice(i, 1);
+    } else {
+      tx = player.position.x; tz = player.position.z;
+    }
+
+    if (tx !== undefined) {
+      const boltMat = new THREE.MeshBasicMaterial({ color: 0xff2200, fog: false });
+      const boltMesh = new THREE.Mesh(new THREE.SphereGeometry(1.0, 8, 8), boltMat);
+      boltMesh.position.set(g.position.x, g.position.y - 6, g.position.z);
+      scene.add(boltMesh);
+      const spread = 6;
+      const sx = tx + (Math.random() - 0.5) * spread;
+      const sz = tz + (Math.random() - 0.5) * spread;
+      const ty = 1.5;
+      const dx = sx - boltMesh.position.x, dy = ty - boltMesh.position.y, dz = sz - boltMesh.position.z;
+      const len = Math.sqrt(dx*dx + dy*dy + dz*dz) || 1;
+      const BOLT_SPEED = 22;
+      ufo.projectiles.push({
+        mesh: boltMesh,
+        vx: (dx / len) * BOLT_SPEED,
+        vy: (dy / len) * BOLT_SPEED,
+        vz: (dz / len) * BOLT_SPEED,
+        life: 4.0,
+      });
     }
   }
+  // Tick existing plasma bolts
+  tickUFOBolts(dt);
 
   // Periodically drop a monster below the UFO regardless of state
   if (ufo.monsterSpawnTimer <= 0) {
@@ -3122,12 +4005,26 @@ function tickUFO(dt) {
     }
   }
 
+  // Pick a tracking target — player or random alive bot when specter
+  let _ufoTrackX, _ufoTrackZ;
+  if (specterMode) {
+    const aliveBots = teamBots.filter(g2 => (mapPlayerLives[g2._name] ?? MAP_MAX_LIVES) > 0);
+    if (aliveBots.length) {
+      const t = aliveBots[Math.floor(Math.random() * aliveBots.length)];
+      _ufoTrackX = t.position.x; _ufoTrackZ = t.position.z;
+    } else {
+      _ufoTrackX = 0; _ufoTrackZ = 0;
+    }
+  } else {
+    _ufoTrackX = player.position.x; _ufoTrackZ = player.position.z;
+  }
+
   if (ufo.state === 'hunting') {
-    // Smoothly track above player, slightly offset so it feels like it's circling
+    // Smoothly track above target, slightly offset so it feels like it's circling
     const wobbleX = Math.sin(Date.now() * 0.0004) * 18;
     const wobbleZ = Math.cos(Date.now() * 0.0003) * 18;
-    const tx = player.position.x + wobbleX;
-    const tz = player.position.z + wobbleZ;
+    const tx = _ufoTrackX + wobbleX;
+    const tz = _ufoTrackZ + wobbleZ;
     const dx = tx - g.position.x, dz = tz - g.position.z;
     const dist = Math.hypot(dx, dz);
     const spd = 16;
@@ -3141,12 +4038,11 @@ function tickUFO(dt) {
     ufo.light.color.setHex(0x00ffaa);
 
     if (ufo.stateTimer <= 0) {
-      // Lock on directly above player and start charging
+      // Lock on directly above target and start charging
       ufo.state = 'charging';
       ufo.stateTimer = 2.2;
-      // Queue the ground warning circle now so player has time to react
-      _ufoFireX = player.position.x;
-      _ufoFireZ = player.position.z;
+      _ufoFireX = _ufoTrackX;
+      _ufoFireZ = _ufoTrackZ;
       _spawnUFOWarning(_ufoFireX, _ufoFireZ);
     }
 
@@ -3193,9 +4089,9 @@ function tickUFO(dt) {
     }
 
   } else if (ufo.state === 'relocating') {
-    // Drift away from player briefly then resume hunt
-    const dx = g.position.x - player.position.x;
-    const dz = g.position.z - player.position.z;
+    // Drift away from target briefly then resume hunt
+    const dx = g.position.x - _ufoTrackX;
+    const dz = g.position.z - _ufoTrackZ;
     const dist = Math.hypot(dx, dz);
     if (dist < 40) {
       g.position.x += (dx / (dist || 1)) * 12 * dt;
@@ -3206,6 +4102,177 @@ function tickUFO(dt) {
     if (ufo.stateTimer <= 0) {
       ufo.state = 'hunting';
       ufo.stateTimer = 5 + Math.random() * 5;
+    }
+  }
+}
+
+// ── Shared UFO bolt tick — handles both AI bolts and player-fired bolts ──
+function tickUFOBolts(dt) {
+  if (!ufo) return;
+  for (let i = ufo.projectiles.length - 1; i >= 0; i--) {
+    const b = ufo.projectiles[i];
+    b.life -= dt;
+    const BOLT_SPEED = 22;
+
+    if (b.playerFired && b.targetBot) {
+      // Player-fired bolt: home toward target bot
+      const HOMING = 1.8;
+      const tdx = b.targetBot.position.x - b.mesh.position.x;
+      const tdy = 1.5 - b.mesh.position.y;
+      const tdz = b.targetBot.position.z - b.mesh.position.z;
+      const tlen = Math.sqrt(tdx*tdx + tdy*tdy + tdz*tdz) || 1;
+      b.vx += (tdx / tlen) * BOLT_SPEED * HOMING * dt;
+      b.vy += (tdy / tlen) * BOLT_SPEED * HOMING * dt;
+      b.vz += (tdz / tlen) * BOLT_SPEED * HOMING * dt;
+      const spd = Math.sqrt(b.vx*b.vx + b.vy*b.vy + b.vz*b.vz);
+      if (spd > BOLT_SPEED) { b.vx *= BOLT_SPEED/spd; b.vy *= BOLT_SPEED/spd; b.vz *= BOLT_SPEED/spd; }
+
+      b.mesh.position.x += b.vx * dt;
+      b.mesh.position.y += b.vy * dt;
+      b.mesh.position.z += b.vz * dt;
+      // Flicker cyan/blue
+      b.mesh.material.color.setHex((Math.sin(Date.now() * 0.03 + i) > 0) ? 0x00ccff : 0x0066ff);
+
+      // Hit bot check
+      const botName = b.targetBot._name;
+      const hdist = Math.hypot(b.mesh.position.x - b.targetBot.position.x, b.mesh.position.z - b.targetBot.position.z);
+      const hit = (b.mesh.position.y >= -1 && b.mesh.position.y <= 4 && hdist < 3.0)
+               || Math.hypot(hdist, b.mesh.position.y - 1.5) < 2.5;
+      if (hit && (mapPlayerLives[botName] ?? MAP_MAX_LIVES) > 0) {
+        botTakeDamage(botName, b.targetBot, 'alien ship');
+        scene.remove(b.mesh);
+        ufo.projectiles.splice(i, 1);
+      } else if (b.mesh.position.y < 2 || b.life <= 0) {
+        scene.remove(b.mesh);
+        ufo.projectiles.splice(i, 1);
+      }
+    } else {
+      // AI bolt: home toward nearest alive bot (when specter) or player
+      let homeX, homeZ;
+      if (specterMode) {
+        // Target nearest alive bot to the bolt
+        let best = null, bestD = Infinity;
+        teamBots.forEach(g => {
+          if ((mapPlayerLives[g._name] ?? MAP_MAX_LIVES) <= 0) return;
+          const d = Math.hypot(g.position.x - b.mesh.position.x, g.position.z - b.mesh.position.z);
+          if (d < bestD) { bestD = d; best = g; }
+        });
+        if (best) { homeX = best.position.x; homeZ = best.position.z; }
+        else { homeX = b.mesh.position.x; homeZ = b.mesh.position.z; } // no target, fly straight
+      } else {
+        homeX = player.position.x; homeZ = player.position.z;
+      }
+
+      const HOMING = 1.2;
+      const tdx = homeX - b.mesh.position.x;
+      const tdy = 1.5 - b.mesh.position.y;
+      const tdz = homeZ - b.mesh.position.z;
+      const tlen = Math.sqrt(tdx*tdx + tdy*tdy + tdz*tdz) || 1;
+      b.vx += (tdx / tlen) * BOLT_SPEED * HOMING * dt;
+      b.vy += (tdy / tlen) * BOLT_SPEED * HOMING * dt;
+      b.vz += (tdz / tlen) * BOLT_SPEED * HOMING * dt;
+      const spd = Math.sqrt(b.vx*b.vx + b.vy*b.vy + b.vz*b.vz);
+      if (spd > BOLT_SPEED) { b.vx *= BOLT_SPEED/spd; b.vy *= BOLT_SPEED/spd; b.vz *= BOLT_SPEED/spd; }
+
+      b.mesh.position.x += b.vx * dt;
+      b.mesh.position.y += b.vy * dt;
+      b.mesh.position.z += b.vz * dt;
+      b.mesh.material.color.setHex((Math.sin(Date.now() * 0.03 + i) > 0) ? 0xff2200 : 0xff8800);
+
+      // Check hit on player (only if not specter)
+      if (!specterMode) {
+        const hdist = Math.hypot(b.mesh.position.x - player.position.x, b.mesh.position.z - player.position.z);
+        const hit = (b.mesh.position.y >= -1 && b.mesh.position.y <= 4 && hdist < 3.0)
+                 || Math.hypot(hdist, b.mesh.position.y - 1.5) < 2.5;
+        if (hit && !insideInterior) {
+          takeDamage('aerial');
+          scene.remove(b.mesh);
+          ufo.projectiles.splice(i, 1);
+          continue;
+        }
+      }
+
+      // Check hit on alive bots (AI bolts can hit bots too when specter)
+      if (specterMode) {
+        let hitBot = false;
+        for (const g of teamBots) {
+          const name = g._name;
+          if ((mapPlayerLives[name] ?? MAP_MAX_LIVES) <= 0) continue;
+          const hdist = Math.hypot(b.mesh.position.x - g.position.x, b.mesh.position.z - g.position.z);
+          const bHit = (b.mesh.position.y >= -1 && b.mesh.position.y <= 4 && hdist < 3.0)
+                    || Math.hypot(hdist, b.mesh.position.y - 1.5) < 2.5;
+          if (bHit) {
+            botTakeDamage(name, g, 'alien ship');
+            scene.remove(b.mesh);
+            ufo.projectiles.splice(i, 1);
+            hitBot = true;
+            break;
+          }
+        }
+        if (hitBot) continue;
+      }
+
+      // Ground / expired
+      if (b.mesh.position.y < 2 || b.life <= 0) {
+        if (stakes.houseDamageable && b.mesh.position.y < 2) {
+          if (insideInterior && currentInteriorId >= 0) {
+            damageHouse(currentInteriorId, 25);
+          } else {
+            const groundZone = findBuildingAtPoint(b.mesh.position.x, b.mesh.position.z);
+            if (groundZone >= 0) damageHouse(groundZone, 8);
+          }
+        }
+        scene.remove(b.mesh);
+        ufo.projectiles.splice(i, 1);
+      }
+    }
+  }
+}
+
+// Tick only player-fired bolts (used when UFO is possessed and AI is skipped)
+function tickPlayerFiredBolts(dt) {
+  if (!ufo) return;
+  for (let i = ufo.projectiles.length - 1; i >= 0; i--) {
+    const b = ufo.projectiles[i];
+    if (!b.playerFired) { // remove leftover AI bolts
+      scene.remove(b.mesh);
+      ufo.projectiles.splice(i, 1);
+      continue;
+    }
+    b.life -= dt;
+    const BOLT_SPEED = 22;
+    const HOMING = 1.8;
+    if (b.targetBot) {
+      const tdx = b.targetBot.position.x - b.mesh.position.x;
+      const tdy = 1.5 - b.mesh.position.y;
+      const tdz = b.targetBot.position.z - b.mesh.position.z;
+      const tlen = Math.sqrt(tdx*tdx + tdy*tdy + tdz*tdz) || 1;
+      b.vx += (tdx / tlen) * BOLT_SPEED * HOMING * dt;
+      b.vy += (tdy / tlen) * BOLT_SPEED * HOMING * dt;
+      b.vz += (tdz / tlen) * BOLT_SPEED * HOMING * dt;
+      const spd = Math.sqrt(b.vx*b.vx + b.vy*b.vy + b.vz*b.vz);
+      if (spd > BOLT_SPEED) { b.vx *= BOLT_SPEED/spd; b.vy *= BOLT_SPEED/spd; b.vz *= BOLT_SPEED/spd; }
+    }
+    b.mesh.position.x += b.vx * dt;
+    b.mesh.position.y += b.vy * dt;
+    b.mesh.position.z += b.vz * dt;
+    b.mesh.material.color.setHex((Math.sin(Date.now() * 0.03 + i) > 0) ? 0x00ccff : 0x0066ff);
+
+    const botName = b.targetBot?._name;
+    if (b.targetBot && botName) {
+      const hdist = Math.hypot(b.mesh.position.x - b.targetBot.position.x, b.mesh.position.z - b.targetBot.position.z);
+      const hit = (b.mesh.position.y >= -1 && b.mesh.position.y <= 4 && hdist < 3.0)
+               || Math.hypot(hdist, b.mesh.position.y - 1.5) < 2.5;
+      if (hit && (mapPlayerLives[botName] ?? MAP_MAX_LIVES) > 0) {
+        botTakeDamage(botName, b.targetBot, 'alien ship');
+        scene.remove(b.mesh);
+        ufo.projectiles.splice(i, 1);
+        continue;
+      }
+    }
+    if (b.mesh.position.y < 2 || b.life <= 0) {
+      scene.remove(b.mesh);
+      ufo.projectiles.splice(i, 1);
     }
   }
 }
@@ -3229,6 +4296,16 @@ function _detonateUFOStrike(sx, sz) {
   if (_ufoWarnMesh) { scene.remove(_ufoWarnMesh); _ufoWarnMesh = null; }
   const dist = Math.hypot(player.position.x - sx, player.position.z - sz);
   if (dist < 7 && !insideInterior) takeDamage('aerial');
+
+  // In specter mode, beam also damages nearby alive bots
+  if (specterMode) {
+    teamBots.forEach(g => {
+      const name = g._name;
+      if ((mapPlayerLives[name] ?? MAP_MAX_LIVES) <= 0) return;
+      const bd = Math.hypot(g.position.x - sx, g.position.z - sz);
+      if (bd < 7) botTakeDamage(name, g, 'alien beam');
+    });
+  }
 
   // Beam blast damages the building the player is sheltering in
   if (stakes.houseDamageable && insideInterior && currentInteriorId >= 0) {
@@ -3337,6 +4414,7 @@ function tickAerialStrikes(dt) {
 const DAMAGE_PER_HIT = 10;
 
 function takeDamage(source) {
+  if (specterMode) return; // specters can't be damaged
   if (shieldActive) {
     shieldActive = false;
     updateStatusPills();
@@ -3347,6 +4425,7 @@ function takeDamage(source) {
   if (mapPlayerLives['You'] === undefined) mapPlayerLives['You'] = MAP_MAX_LIVES;
 
   playerHP -= DAMAGE_PER_HIT;
+  taskStats.noDamageSeconds = 0; // reset no-damage streak on hit
   flashDamage();
 
   if (playerHP > 0) {
@@ -3384,12 +4463,8 @@ function takeDamage(source) {
 }
 
 // ══════ RANDOM TELEPORT ══════
-const TELEPORT_SPOTS = [
-  [30,-30],[-30,-30],[30,30],[-30,30],
-  [70,-20],[-70,-20],[70,20],[-70,20],
-  [0,-70],[0,70],[50,-80],[-50,-80],
-  [50,80],[-50,80],[90,-70],[-90,70],
-];
+// TELEPORT_SPOTS moved above animate() to avoid TDZ error
+
 function randomTeleport() {
   if (insideInterior) exitInterior();
   const [tx, tz] = TELEPORT_SPOTS[Math.floor(Math.random() * TELEPORT_SPOTS.length)];
@@ -3757,6 +4832,8 @@ const _stakesTickInterval = setInterval(() => {
   tickStillTeleport(dt3);
   tickInvincibleHouses(dt3);
   tickAllVisible(dt3);
+  if (!specterMode) taskStats.noDamageSeconds += dt3; // reset to 0 on hit in takeDamage()
+  tickTaskStats(dt3);
 
   // warn banner timeout
   if (warnTimer > 0) {
@@ -3841,7 +4918,11 @@ function updateUIBar() {
 }
 updateUIBar();
 
-// ── Initial health bar render (deferred so teamBotData is ready) ──
+// ── Initialise bot lives + HP so all systems have values from frame 1 ──
+teamBotData.forEach(d => {
+  if (mapPlayerLives[d.name] === undefined) mapPlayerLives[d.name] = MAP_MAX_LIVES;
+  if (botHP[d.name]          === undefined) botHP[d.name]          = HP_PER_LIFE;
+});
 updateAllHealthBars();
 
 // ══════ MATCH LOG ══════
@@ -3886,7 +4967,7 @@ window.matchLog = function matchLog(msg, color) {
   while (matchLogEl.children.length > 10) matchLogEl.removeChild(matchLogEl.firstChild);
 }
 
-// ── Patch takeDamage to log player hits ──
+// ── Patch takeDamage to log player hits, trigger specter/victory ──
 const _origTakeDamage = takeDamage;
 window.takeDamage = takeDamage = function(source) {
   const livesBefore = mapPlayerLives['You'] ?? MAP_MAX_LIVES;
@@ -3897,6 +4978,10 @@ window.takeDamage = takeDamage = function(source) {
   const livesAfter = mapPlayerLives['You'] ?? MAP_MAX_LIVES;
   if (livesAfter <= 0 && livesBefore > 0) {
     matchLog(`💀 ${_myDisplayName} was eliminated!`, '#ff4455');
+    pushHighlight(`💔 You were eliminated after ${Math.floor(matchElapsed / 60)}m ${Math.floor(matchElapsed % 60)}s`);
+    // Enter specter mode if not already in it
+    if (!specterMode) setTimeout(enterSpecterMode, 1500);
+    setTimeout(checkVictory, 1600);
   } else if (livesAfter < livesBefore) {
     const srcLabel = source === 'monster' ? 'a monster' : source === 'aerial' ? 'an aerial strike' : 'damage';
     matchLog(`💔 ${_myDisplayName} lost a life to ${srcLabel} (${livesAfter} lives left)`, '#ff6644');
@@ -4011,8 +5096,735 @@ matchLog('🏁 Match started — good luck!', '#44ff88');
   }, true); // capture phase so it runs before the game handler
 }
 
+// ═══════════════════════════════════════════════
+//  VICTORY SCREEN
+// ═══════════════════════════════════════════════
+const victoryScreen = document.getElementById('victory-screen');
+let victoryShown = false;
+const matchHighlights = []; // filled as the game progresses
+
+function pushHighlight(text) {
+  matchHighlights.push(text);
+  if (matchHighlights.length > 6) matchHighlights.shift();
+}
+
+function checkVictory() {
+  if (victoryShown || escapingPlanet || aliensWinShown) return;
+  const allNames = ['You', ...teamBotData.map(d => d.name)];
+  const alive = allNames.filter(n => (mapPlayerLives[n] ?? MAP_MAX_LIVES) > 0);
+  // All players eliminated with no task win → aliens win by default
+  if (alive.length === 0) { triggerAliensWin(); return; }
+}
+
+// ═══════════════════════════════════════════════
+//  ELIMINATION TOAST
+// ═══════════════════════════════════════════════
+const elimToastEl = document.getElementById('elim-toast');
+
+function showElimToast(name) {
+  const allNames = ['You', ...teamBotData.map(d => d.name)];
+  const remaining = allNames.filter(n => (mapPlayerLives[n] ?? MAP_MAX_LIVES) > 0).length;
+  const row = document.createElement('div');
+  row.className = 'elim-toast-row';
+  row.textContent = `💀 ${name} eliminated — ${remaining} player${remaining !== 1 ? 's' : ''} remaining`;
+  elimToastEl.appendChild(row);
+  setTimeout(() => { if (row.parentNode) row.parentNode.removeChild(row); }, 4200);
+
+  pushHighlight(`💀 ${name} was eliminated`);
+  matchLog(`💀 ${name} has been eliminated! ${remaining} remain`, '#ff4455');
+  onPlayerEliminatedTask(name);
+  checkVictory();
+}
+
+// ═══════════════════════════════════════════════
+//  SPECTER MODE + POSSESSION SYSTEM
+// ═══════════════════════════════════════════════
+const specterHud = document.getElementById('specter-hud');
+const specterMenu = document.getElementById('specter-menu');
+const possessHud = document.getElementById('possess-hud');
+
+// Possession state (possessing & possessedMonster declared early near specterMode)
+let possessAttackCooldown = 0;
+const POSSESS_MONSTER_SPEED = 12;
+const POSSESS_UFO_SPEED = 18;
+const POSSESS_ATTACK_CD = 1.2;  // seconds between attacks
+const POSSESS_DAMAGE = 10;      // damage per hit to bots
+
+function enterSpecterMode() {
+  specterMode = true;
+  specterHud.classList.add('show');
+
+  // Hide the "YOU ARE ELIMINATED" warning banner so it doesn't overlap the menu
+  warnBanner.style.display = 'none';
+  warnTimer = 0;
+
+  // Hide the player model
+  player.visible = false;
+
+  // Blue screen-tint overlay
+  if (!document.getElementById('specter-overlay')) {
+    const overlay = document.createElement('div');
+    overlay.id = 'specter-overlay';
+    overlay.style.cssText = `
+      position:fixed;inset:0;pointer-events:none;z-index:5;
+      background:rgba(0,80,180,0.10);
+      mix-blend-mode:screen;
+    `;
+    document.body.appendChild(overlay);
+  }
+  matchLog('👻 You are now a Specter — choose your form!', '#44aaff');
+
+  // Show the possession selection menu
+  showSpecterMenu();
+}
+
+function showSpecterMenu() {
+  // Unlock pointer so menu is clickable
+  if (document.pointerLockElement) document.exitPointerLock();
+
+  // Update UFO button availability
+  const ufoBtn = document.getElementById('sp-ufo-btn');
+  if (ufo) {
+    ufoBtn.classList.remove('disabled');
+    ufoBtn.querySelector('.sp-desc').textContent = 'Fly overhead and rain fire on survivors. Click to shoot.';
+  } else {
+    ufoBtn.classList.add('disabled');
+    ufoBtn.querySelector('.sp-desc').textContent = 'Not available — no alien invasion active.';
+  }
+
+  specterMenu.classList.add('show');
+  possessHud.classList.remove('show');
+}
+
+window.possessMonster = possessMonster;
+function possessMonster() {
+  specterMenu.classList.remove('show');
+
+  // Find or spawn a monster to possess
+  if (monsters.length === 0) {
+    // Spawn one near the player
+    const g2 = new THREE.Group();
+    const bMat = new THREE.MeshLambertMaterial({ color: 0x2a0033, emissive: 0x550066, emissiveIntensity: 1.2 });
+    const body2 = new THREE.Mesh(new THREE.BoxGeometry(1.0, 1.6, 0.6), bMat);
+    body2.position.y = 1.2; g2.add(body2);
+    const head2 = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.75, 0.65), bMat);
+    head2.position.y = 2.4; g2.add(head2);
+    const eyeMat2 = new THREE.MeshBasicMaterial({ color: 0xff0000 });
+    [-0.18, 0.18].forEach(ox => {
+      const eye = new THREE.Mesh(new THREE.SphereGeometry(0.1, 6, 6), eyeMat2);
+      eye.position.set(ox, 2.5, 0.3); g2.add(eye);
+    });
+    g2.position.set(player.position.x, 0, player.position.z);
+    scene.add(g2);
+    const m = { group: g2, x: g2.position.x, z: g2.position.z, hp: 999, attackCooldown: 0, alertTimer: 0 };
+    if (typeof initMonsterChargeState === 'function') initMonsterChargeState(m);
+    monsters.push(m);
+    possessedMonster = m;
+  } else {
+    // Possess the nearest monster
+    let best = null, bestDist = Infinity;
+    for (const m of monsters) {
+      const d = Math.hypot(player.position.x - m.x, player.position.z - m.z);
+      if (d < bestDist) { bestDist = d; best = m; }
+    }
+    possessedMonster = best;
+  }
+
+  // Mark as possessed — give it a cyan glow
+  possessedMonster.possessed = true;
+  possessedMonster.hp = 999; // unkillable
+  possessedMonster.group.traverse(ch => {
+    if (ch.isMesh && ch.material) {
+      ch.material = ch.material.clone();
+      ch.material.color && ch.material.color.setHex(0x0066ff);
+      ch.material.emissive && ch.material.emissive.setHex(0x0088ff);
+      ch.material.emissiveIntensity = 2.0;
+    }
+  });
+
+  // Move player (invisible) to monster so camera follows
+  player.position.set(possessedMonster.x, 0, possessedMonster.z);
+
+  possessing = 'monster';
+  possessAttackCooldown = 0;
+  possessHud.textContent = '👾 Possessing Monster — WASD Move | Click Attack | Tab Switch';
+  possessHud.classList.add('show');
+  specterHud.textContent = '👾 Monster Mode — Hunt the survivors!';
+
+  const ui = document.getElementById('ui');
+  ui.innerHTML = 'WASD — Move &nbsp;|&nbsp; Click — Attack &nbsp;|&nbsp; Tab — Switch Form';
+
+  matchLog('👾 You possessed a monster! Hunt the survivors!', '#44aaff');
+}
+
+window.possessUFO = possessUFO;
+function possessUFO() {
+  if (!ufo) return;
+  specterMenu.classList.remove('show');
+
+  possessing = 'ufo';
+  possessedMonster = null;
+  possessAttackCooldown = 0;
+
+  // Move player under the UFO
+  player.position.set(ufo.group.position.x, 0, ufo.group.position.z);
+
+  possessHud.textContent = '🛸 Possessing Alien Ship — WASD Move | Click Shoot | Tab Switch';
+  possessHud.classList.add('show');
+  specterHud.textContent = '🛸 Alien Ship Mode — Rain fire on the survivors!';
+
+  const ui = document.getElementById('ui');
+  ui.innerHTML = 'WASD — Move &nbsp;|&nbsp; Click — Shoot Bolt &nbsp;|&nbsp; Tab — Switch Form';
+
+  matchLog('🛸 You possessed the alien ship! Rain fire!', '#44aaff');
+}
+
+function unpossess() {
+  if (possessing === 'monster' && possessedMonster) {
+    possessedMonster.possessed = false;
+  }
+  possessing = null;
+  possessedMonster = null;
+  possessHud.classList.remove('show');
+  showSpecterMenu();
+}
+
+// Tab key to switch form
+window.addEventListener('keydown', e => {
+  if (e.code === 'Tab' && specterMode && possessing) {
+    e.preventDefault();
+    unpossess();
+  }
+});
+
+// Click to attack while possessing
+window.addEventListener('mousedown', e => {
+  if (!specterMode || !possessing) return;
+  if (possessAttackCooldown > 0) return;
+
+  if (possessing === 'monster' && possessedMonster) {
+    possessAttackCooldown = POSSESS_ATTACK_CD;
+
+    // Find nearest alive bot within melee range
+    let hitName = null, hitBot = null, hitDist = 4.0; // 4 unit melee range
+    teamBots.forEach(g => {
+      const name = g._name;
+      if ((mapPlayerLives[name] ?? MAP_MAX_LIVES) <= 0) return;
+      const d = Math.hypot(g.position.x - possessedMonster.x, g.position.z - possessedMonster.z);
+      if (d < hitDist) { hitDist = d; hitName = name; hitBot = g; }
+    });
+    if (hitName && hitBot) {
+      botTakeDamage(hitName, hitBot, 'possessed monster');
+      matchLog(`👾 You attacked ${hitName}!`, '#ff6644');
+      // Visual slam effect
+      possessedMonster.group.position.y = 0.5;
+      setTimeout(() => { if (possessedMonster) possessedMonster.group.position.y = 0; }, 150);
+    }
+  } else if (possessing === 'ufo' && ufo) {
+    possessAttackCooldown = POSSESS_ATTACK_CD;
+
+    // Fire a bolt at the nearest alive bot
+    let targetBot = null, targetDist = Infinity;
+    teamBots.forEach(g => {
+      const name = g._name;
+      if ((mapPlayerLives[name] ?? MAP_MAX_LIVES) <= 0) return;
+      const d = Math.hypot(g.position.x - ufo.group.position.x, g.position.z - ufo.group.position.z);
+      if (d < targetDist) { targetDist = d; targetBot = g; }
+    });
+    if (targetBot) {
+      const boltMat = new THREE.MeshBasicMaterial({ color: 0x00ccff, fog: false });
+      const boltMesh = new THREE.Mesh(new THREE.SphereGeometry(1.0, 8, 8), boltMat);
+      boltMesh.position.set(ufo.group.position.x, ufo.group.position.y - 6, ufo.group.position.z);
+      scene.add(boltMesh);
+      const tx = targetBot.position.x, tz = targetBot.position.z, ty = 1.5;
+      const dx = tx - boltMesh.position.x, dy = ty - boltMesh.position.y, dz = tz - boltMesh.position.z;
+      const len = Math.sqrt(dx*dx + dy*dy + dz*dz) || 1;
+      const BOLT_SPEED = 22;
+      ufo.projectiles.push({
+        mesh: boltMesh,
+        vx: (dx / len) * BOLT_SPEED,
+        vy: (dy / len) * BOLT_SPEED,
+        vz: (dz / len) * BOLT_SPEED,
+        life: 4.0,
+        playerFired: true, // mark as player-fired so it targets bots not the player
+        targetBot: targetBot,
+      });
+      matchLog(`🛸 You fired at ${targetBot._name}!`, '#00ccff');
+    }
+  }
+});
+
+function tickPossession(dt) {
+  if (!specterMode || !possessing) return;
+  possessAttackCooldown = Math.max(0, possessAttackCooldown - dt);
+
+  if (possessing === 'monster') {
+    tickPossessedMonster(dt);
+  } else if (possessing === 'ufo') {
+    tickPossessedUFO(dt);
+  }
+}
+
+function tickPossessedMonster(dt) {
+  if (!possessedMonster || !monsters.includes(possessedMonster)) {
+    // Monster was destroyed — return to menu
+    possessing = null;
+    possessedMonster = null;
+    possessHud.classList.remove('show');
+    matchLog('👾 Your monster was destroyed!', '#ff4455');
+    showSpecterMenu();
+    return;
+  }
+
+  // WASD moves the monster
+  const fwd = (K.KeyW || K.ArrowUp ? 1 : 0) - (K.KeyS || K.ArrowDown ? 1 : 0);
+  const str = (K.KeyD || K.ArrowRight ? 1 : 0) - (K.KeyA || K.ArrowLeft ? 1 : 0);
+  if (fwd || str) {
+    const dx = Math.sin(yaw) * fwd + Math.cos(yaw) * str;
+    const dz = Math.cos(yaw) * fwd - Math.sin(yaw) * str;
+    const len = Math.hypot(dx, dz) || 1;
+    const spd = POSSESS_MONSTER_SPEED;
+    possessedMonster.x += (dx / len) * spd * dt;
+    possessedMonster.z += (dz / len) * spd * dt;
+    possessedMonster.x = Math.max(-125, Math.min(125, possessedMonster.x));
+    possessedMonster.z = Math.max(-125, Math.min(125, possessedMonster.z));
+    possessedMonster.group.position.set(possessedMonster.x, 0, possessedMonster.z);
+    possessedMonster.group.rotation.y = Math.atan2(dx / len, dz / len);
+  }
+
+  // Camera follows the possessed monster
+  player.position.set(possessedMonster.x, 0, possessedMonster.z);
+
+  // Aggressive bob animation
+  possessedMonster.alertTimer = (possessedMonster.alertTimer || 0) + dt;
+  possessedMonster.group.position.y = Math.sin(possessedMonster.alertTimer * 6) * 0.1;
+}
+
+function tickPossessedUFO(dt) {
+  if (!ufo) {
+    // UFO was removed — return to menu
+    possessing = null;
+    possessHud.classList.remove('show');
+    matchLog('🛸 The alien ship was destroyed!', '#ff4455');
+    showSpecterMenu();
+    return;
+  }
+
+  // WASD moves the UFO
+  const fwd = (K.KeyW || K.ArrowUp ? 1 : 0) - (K.KeyS || K.ArrowDown ? 1 : 0);
+  const str = (K.KeyD || K.ArrowRight ? 1 : 0) - (K.KeyA || K.ArrowLeft ? 1 : 0);
+  if (fwd || str) {
+    const dx = Math.sin(yaw) * fwd + Math.cos(yaw) * str;
+    const dz = Math.cos(yaw) * fwd - Math.sin(yaw) * str;
+    const len = Math.hypot(dx, dz) || 1;
+    const spd = POSSESS_UFO_SPEED;
+    ufo.group.position.x += (dx / len) * spd * dt;
+    ufo.group.position.z += (dz / len) * spd * dt;
+    ufo.group.position.x = Math.max(-130, Math.min(130, ufo.group.position.x));
+    ufo.group.position.z = Math.max(-130, Math.min(130, ufo.group.position.z));
+  }
+
+  // Camera tracks the UFO position (from below it)
+  player.position.set(ufo.group.position.x, 0, ufo.group.position.z);
+}
+
+// Old tickSpecterBots — replaced by possession system
+function tickSpecterBots(dt) {
+  tickPossession(dt);
+}
+
+// ═══════════════════════════════════════════════
+//  MONSTER CHARGE + EXPLODE
+// ═══════════════════════════════════════════════
+const CHARGE_TRIGGER_DIST = 18;  // start charging when within this range
+const CHARGE_SPEED = 20;          // much faster than normal
+const CHARGE_DURATION = 0.7;      // seconds of charging
+const CHARGE_EXPLODE_RADIUS = 5;  // AoE damage radius
+const CHARGE_COOLDOWN = 12;       // seconds between charges per monster
+const CHARGE_WINDUP = 0.8;        // seconds of red-glow buildup before charge
+
+function initMonsterChargeState(m) {
+  m.chargeState = 'idle'; // 'idle' | 'windup' | 'charging' | 'cooldown'
+  m.chargeTimer = 0;
+  m.chargeCooldown = 4 + Math.random() * 6; // stagger initial charges
+  m.chargeDir = { x: 0, z: 0 };
+  m.chargeGlow = null; // THREE point light added during windup
+}
+
+function tickMonsterCharge(m, dt, dist) {
+  if (m.chargeState === undefined) initMonsterChargeState(m);
+
+  if (m.chargeState === 'idle') {
+    m.chargeCooldown = Math.max(0, m.chargeCooldown - dt);
+    if (m.chargeCooldown <= 0 && dist < CHARGE_TRIGGER_DIST && !insideInterior) {
+      // Begin windup
+      m.chargeState = 'windup';
+      m.chargeTimer = CHARGE_WINDUP;
+      // Add red glow
+      const light = new THREE.PointLight(0xff2200, 3, 6);
+      light.position.set(0, 1.5, 0);
+      m.group.add(light);
+      m.chargeGlow = light;
+    }
+    return false; // not charging
+  }
+
+  if (m.chargeState === 'windup') {
+    m.chargeTimer -= dt;
+    // Pulse intensity
+    if (m.chargeGlow) {
+      m.chargeGlow.intensity = 2 + Math.sin(m.chargeTimer * 30) * 1.5;
+    }
+    if (m.chargeTimer <= 0) {
+      // Lock in direction toward target and launch charge
+      const dx = (m._targetX ?? player.position.x) - m.x;
+      const dz = (m._targetZ ?? player.position.z) - m.z;
+      const d = Math.hypot(dx, dz) || 1;
+      m.chargeDir = { x: dx / d, z: dz / d };
+      m.chargeState = 'charging';
+      m.chargeTimer = CHARGE_DURATION;
+    }
+    return false;
+  }
+
+  if (m.chargeState === 'charging') {
+    m.chargeTimer -= dt;
+    m.x += m.chargeDir.x * CHARGE_SPEED * dt;
+    m.z += m.chargeDir.z * CHARGE_SPEED * dt;
+    m.group.position.set(m.x, 0, m.z);
+
+    const hitDist = Math.hypot(player.position.x - m.x, player.position.z - m.z);
+    if (hitDist < CHARGE_EXPLODE_RADIUS || m.chargeTimer <= 0) {
+      // EXPLODE
+      doChargeExplosion(m);
+      m.chargeState = 'cooldown';
+      m.chargeCooldown = CHARGE_COOLDOWN;
+      m.chargeTimer = 0;
+      if (m.chargeGlow) { m.group.remove(m.chargeGlow); m.chargeGlow = null; }
+    }
+    return true; // is charging, skip normal movement
+  }
+
+  if (m.chargeState === 'cooldown') {
+    m.chargeCooldown = Math.max(0, m.chargeCooldown - dt);
+    if (m.chargeCooldown <= 0) m.chargeState = 'idle';
+  }
+  return false;
+}
+
+function doChargeExplosion(m) {
+  // Visual ring + flash
+  const ringGeo = new THREE.RingGeometry(0.3, CHARGE_EXPLODE_RADIUS, 24);
+  const ringMat = new THREE.MeshBasicMaterial({ color: 0xff4400, transparent: true, opacity: 0.75, side: THREE.DoubleSide });
+  const ring = new THREE.Mesh(ringGeo, ringMat);
+  ring.rotation.x = -Math.PI / 2;
+  ring.position.set(m.x, 0.25, m.z);
+  scene.add(ring);
+
+  const circleMat = new THREE.MeshBasicMaterial({ color: 0xff8800, transparent: true, opacity: 0.45 });
+  const circle = new THREE.Mesh(new THREE.CircleGeometry(CHARGE_EXPLODE_RADIUS, 24), circleMat);
+  circle.rotation.x = -Math.PI / 2;
+  circle.position.set(m.x, 0.2, m.z);
+  scene.add(circle);
+
+  let expT = 0.55;
+  const fadeExp = setInterval(() => {
+    expT -= 0.05;
+    const pct = Math.max(0, expT / 0.55);
+    ring.material.opacity = pct * 0.75;
+    circle.material.opacity = pct * 0.45;
+    if (expT <= 0) {
+      scene.remove(ring); scene.remove(circle);
+      clearInterval(fadeExp);
+    }
+  }, 40);
+
+  // Damage player if close enough
+  const hitDist = Math.hypot(player.position.x - m.x, player.position.z - m.z);
+  if (hitDist < CHARGE_EXPLODE_RADIUS) {
+    takeDamage('monster');
+    showWarn('💥 MONSTER EXPLODED!', 2);
+    strikeFlash.style.background = 'rgba(255,80,0,0.35)';
+    setTimeout(() => { strikeFlash.style.background = 'rgba(0,0,0,0)'; }, 300);
+  }
+}
+
+// ═══════════════════════════════════════════════
+//  ANNOUNCEMENT SYSTEM — queued center-screen messages
+// ═══════════════════════════════════════════════
+const ANN = (function() {
+  const overlay = document.getElementById('announce-overlay');
+  const textEl  = document.getElementById('announce-text');
+  const subEl   = document.getElementById('announce-sub');
+
+  const queue = [];      // { text, sub?, duration, cssClass? }
+  let showing = false;
+  let timer   = null;
+  let chaosLevel = 0;
+  let countdownInterval = null;
+  let _isReturning = false; // set true when returning from challenge
+
+  function enqueue(text, duration, opts) {
+    opts = opts || {};
+    queue.push({ text, duration: duration || 2.5, sub: opts.sub || '', cssClass: opts.cssClass || '' });
+    if (!showing) flush();
+  }
+
+  function enqueueMany(items) {
+    items.forEach(function(item) {
+      queue.push({
+        text: item.text,
+        duration: item.duration || 2.5,
+        sub: item.sub || '',
+        cssClass: item.cssClass || ''
+      });
+    });
+    if (!showing) flush();
+  }
+
+  function flush() {
+    if (!queue.length) {
+      showing = false;
+      overlay.classList.remove('show');
+      return;
+    }
+    showing = true;
+    const msg = queue.shift();
+
+    // Retrigger CSS animation by removing/re-inserting the element
+    const parent = textEl.parentNode;
+    parent.removeChild(textEl);
+    textEl.textContent = msg.text;
+    textEl.className = msg.cssClass || '';
+    parent.insertBefore(textEl, subEl);
+
+    subEl.textContent = msg.sub;
+    overlay.classList.add('show');
+
+    if (timer) clearTimeout(timer);
+    timer = setTimeout(function() {
+      overlay.classList.remove('show');
+      setTimeout(flush, 250); // small gap between messages
+    }, msg.duration * 1000);
+  }
+
+  function clear() {
+    queue.length = 0;
+    if (timer) clearTimeout(timer);
+    showing = false;
+    overlay.classList.remove('show');
+  }
+
+  // ── EVENT: Match start (first load, not returning from challenge) ──
+  function onMatchStart() {
+    enqueueMany([
+      { text: 'SURVIVE THE TRIALS', duration: 2.5 },
+      { text: 'LAST PLAYER STANDING WINS', duration: 2.5 },
+      { text: 'NEXT TRIAL IN 45 SECONDS', duration: 2.5, sub: 'PREPARE YOURSELF' },
+    ]);
+    startCountdownAnnouncements();
+  }
+
+  // ── EVENT: Return to map from challenge ──
+  function onReturnToMap() {
+    _isReturning = true;
+    // Delay slightly so restore logic runs first
+    setTimeout(function() {
+      enqueue('NEXT TRIAL IN 45 SECONDS', 2.5, { sub: 'PREPARE YOURSELF' });
+      startCountdownAnnouncements();
+      _isReturning = false;
+    }, 800);
+  }
+
+  // ── 45-second countdown announcements ──
+  function startCountdownAnnouncements() {
+    if (countdownInterval) clearInterval(countdownInterval);
+
+    // Track which time-marks have been announced this cycle
+    const announced = {};
+
+    countdownInterval = setInterval(function() {
+      if (challengePending) { clearInterval(countdownInterval); countdownInterval = null; return; }
+
+      const secs = Math.ceil(challengeTimer);
+
+      if (secs <= 43 && secs > 42 && !announced[43]) {
+        announced[43] = true;
+        enqueue('PREPARE FOR THE TRIAL', 2.0);
+      }
+      if (secs <= 30 && secs > 29 && !announced[30]) {
+        announced[30] = true;
+        enqueue('A TRIAL IS APPROACHING...', 2.0);
+      }
+      if (secs <= 20 && secs > 19 && !announced[20]) {
+        announced[20] = true;
+        enqueue('YOU MAY BE CHOSEN', 2.0);
+      }
+      if (secs <= 10 && secs > 9 && !announced[10]) {
+        announced[10] = true;
+        enqueue('SELECTION SOON...', 1.8);
+      }
+      if (secs <= 5 && secs > 4 && !announced[5]) {
+        announced[5] = true;
+        clear(); // clear queue so countdown gets priority
+        enqueueMany([
+          { text: '5', duration: 0.85, cssClass: 'countdown' },
+          { text: '4', duration: 0.85, cssClass: 'countdown' },
+          { text: '3', duration: 0.85, cssClass: 'countdown' },
+          { text: '2', duration: 0.85, cssClass: 'countdown' },
+          { text: '1', duration: 0.85, cssClass: 'countdown' },
+        ]);
+      }
+    }, 200);
+  }
+
+  // ── EVENT: Trial start (2 players selected) ──
+  function onTrialStart(playerA, playerB) {
+    if (countdownInterval) { clearInterval(countdownInterval); countdownInterval = null; }
+    clear();
+    enqueueMany([
+      { text: '2 PLAYERS CHOSEN', duration: 2.0 },
+      { text: playerA + ' VS ' + playerB, duration: 2.5 },
+      { text: 'ENTERING THE ARENA', duration: 2.0 },
+    ]);
+  }
+
+  // ── EVENT: Trial end (winner determined — shown on return to map) ──
+  function onTrialEnd(winnerName) {
+    enqueueMany([
+      { text: winnerName + ' WINS', duration: 2.5, cssClass: 'victory' },
+      { text: 'REALITY SHIFTS...', duration: 2.0, cssClass: 'chaos' },
+    ]);
+  }
+
+  // ── EVENT: Chaos/stakes after trial ──
+  function onStakeActivated() {
+    chaosLevel++;
+    const chaosMessages = [
+      'WORLD STABILITY DECREASING',
+      'ALIENS HAVE ENTERED THE MAP',
+      'HUNTERS RELEASED',
+      'ENVIRONMENTAL CHAOS INCREASING',
+    ];
+    const msg = chaosMessages[Math.floor(Math.random() * chaosMessages.length)];
+    enqueueMany([
+      { text: msg, duration: 2.5, cssClass: 'chaos' },
+      { text: 'CHAOS LEVEL: ' + chaosLevel, duration: 2.0, cssClass: 'chaos' },
+    ]);
+  }
+
+  // ── EVENT: Player death ──
+  function onPlayerDeath(playerName, isSelf) {
+    if (isSelf) {
+      enqueueMany([
+        { text: playerName + ' HAS FALLEN', duration: 2.5, cssClass: 'death' },
+        { text: 'YOU ARE NOW A MONSTER', duration: 2.5, cssClass: 'death' },
+        { text: 'HUNT THE SURVIVORS', duration: 2.5, cssClass: 'death' },
+      ]);
+    } else {
+      enqueueMany([
+        { text: playerName + ' HAS FALLEN', duration: 2.5, cssClass: 'death' },
+        { text: 'A HUNTER HAS ENTERED THE MAP', duration: 2.5, cssClass: 'death' },
+      ]);
+    }
+  }
+
+  return {
+    enqueue: enqueue,
+    enqueueMany: enqueueMany,
+    clear: clear,
+    onMatchStart: onMatchStart,
+    onReturnToMap: onReturnToMap,
+    onTrialStart: onTrialStart,
+    onTrialEnd: onTrialEnd,
+    onStakeActivated: onStakeActivated,
+    onPlayerDeath: onPlayerDeath,
+    get chaosLevel() { return chaosLevel; },
+    set chaosLevel(v) { chaosLevel = v; },
+    get isReturning() { return _isReturning; },
+  };
+})();
+
+// ── Hook announcements into existing game events ──
+
+// 1. Patch launchChallengeRoom to announce trial selection
+const _origLaunchChallengeRoom = launchChallengeRoom;
+window.launchChallengeRoom = launchChallengeRoom = function() {
+  if (challengePending) return;
+  challengePending = true; // stop timer immediately
+  // Determine the 2 chosen players (same logic as challenge.html)
+  const allNames = ['You', ...teamBotData.map(function(d) { return d.name; })];
+  const alive = allNames.filter(function(n) { return (mapPlayerLives[n] ?? MAP_MAX_LIVES) > 0; });
+  if (alive.length >= 2) {
+    const shuffled = alive.slice().sort(function() { return Math.random() - 0.5; });
+    ANN.onTrialStart(shuffled[0], shuffled[1]);
+  }
+  // Delay the actual transition so announcements are visible, then call original
+  // (original will see challengePending=true and return early, so we call the inner logic directly)
+  setTimeout(function() {
+    saveMapState();
+    const flash = document.getElementById('challenge-flash');
+    flash.classList.add('show');
+    setTimeout(function() { window.location.href = 'challenge.html'; }, 1800);
+  }, 5500);
+};
+
+// 2. Patch showElimToast to trigger death announcements (only during live gameplay, not on return)
+let _suppressDeathAnn = false; // suppressed during restore to avoid duplicating elimToast
+const _origShowElimToast = showElimToast;
+window.showElimToast = showElimToast = function(name) {
+  _origShowElimToast(name);
+  if (!_suppressDeathAnn) {
+    ANN.onPlayerDeath(name, false);
+  }
+};
+
+// 3. Patch enterSpecterMode to trigger self-death announcement
+const _origEnterSpecterMode = enterSpecterMode;
+window.enterSpecterMode = enterSpecterMode = function() {
+  _origEnterSpecterMode();
+  ANN.onPlayerDeath(_myDisplayName, true);
+};
+
+// 4. Chaos announcements are triggered from restoreFromChallenge patch below,
+//    not per-stake, to avoid spamming when multiple stakes activate at once.
+
+// 5. Check for challenge return BEFORE restoreFromChallenge clears it
+let _returnedFromChallenge = false;
+let _challengeWinnerName = null;
+try {
+  const _preCheck = localStorage.getItem('mapState');
+  if (_preCheck) {
+    const _pc = JSON.parse(_preCheck);
+    if (_pc.fromChallenge) {
+      _returnedFromChallenge = true;
+      _challengeWinnerName = _pc.challengeWinner || null;
+    }
+  }
+} catch(e) {}
+
 // Run after all declarations so stakes, buildUFO, alienBanner, etc. are all defined
+_suppressDeathAnn = _returnedFromChallenge;
 restoreFromChallenge();
+// Reset suppress flag after the deferred showElimToast calls (they use setTimeout(400))
+if (_suppressDeathAnn) setTimeout(function() { _suppressDeathAnn = false; }, 1500);
+
+// Init task system — restoreFromChallenge already rehydrates it if returning;
+// only call initTaskSystem on fresh match start
+if (!_returnedFromChallenge) {
+  initTaskSystem();
+}
+
+// 6. Fire announcements based on whether this is match start or return from challenge
+if (_returnedFromChallenge) {
+  if (_challengeWinnerName) {
+    ANN.onTrialEnd(_challengeWinnerName);
+    ANN.onStakeActivated();
+  }
+  ANN.onReturnToMap();
+} else {
+  ANN.onMatchStart();
+}
 
 })();
 </script>

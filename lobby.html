@@ -179,9 +179,53 @@ canvas { display:block; }
   color:rgba(255,255,255,0.3); font:10px monospace; letter-spacing:2px;
   text-transform:uppercase; user-select:none;
 }
+
+/* ── ANNOUNCEMENT SYSTEM ── */
+#announce-big {
+  position:fixed; top:0; left:0; width:100%; height:100%;
+  display:flex; align-items:center; justify-content:center;
+  pointer-events:none; z-index:100;
+  opacity:0; transition:opacity 0.4s ease;
+}
+#announce-big.visible { opacity:1; }
+#announce-big .text {
+  font:900 clamp(36px,6vw,72px) monospace;
+  color:#fff; text-transform:uppercase; letter-spacing:8px;
+  text-shadow:0 0 40px rgba(77,255,180,0.6), 0 0 80px rgba(77,255,180,0.3);
+  text-align:center; padding:0 40px;
+}
+
+#announce-sub {
+  position:fixed; top:58%; left:50%; transform:translateX(-50%);
+  pointer-events:none; z-index:99;
+  opacity:0; transition:opacity 0.5s ease;
+}
+#announce-sub.visible { opacity:1; }
+#announce-sub .text {
+  font:700 clamp(14px,2vw,22px) monospace;
+  color:rgba(255,255,255,0.7); letter-spacing:3px;
+  text-transform:uppercase; text-align:center;
+}
+
+#announce-loop {
+  position:fixed; top:88px; left:50%; transform:translateX(-50%);
+  pointer-events:none; z-index:98;
+  opacity:0; transition:opacity 0.6s ease;
+}
+#announce-loop.visible { opacity:1; }
+#announce-loop .text {
+  font:600 clamp(11px,1.4vw,15px) monospace;
+  color:rgba(77,255,180,0.65); letter-spacing:2px;
+  text-transform:uppercase; text-align:center;
+}
 </style>
 </head>
 <body>
+<!-- ANNOUNCEMENTS -->
+<div id="announce-big"><div class="text"></div></div>
+<div id="announce-sub"><div class="text"></div></div>
+<div id="announce-loop"><div class="text"></div></div>
+
 <div id="toast">TEAM FORMED</div>
 <div id="map-label">MAP: COMPOUND</div>
 
@@ -811,17 +855,9 @@ function inviteRandom(){
   showToast(pick+' joined your team');
 }
 
-// start game
+// start game — base function, overridden by Announce system
 function startGame(){
-  // persist team bots (exclude 'You') so map.html can spawn them
-  const bots = teamMembers.filter(n=>n!=='You').map(n=>{
-    const i = BOT_NAMES.indexOf(n);
-    return { name: n, char: i>=0 ? BOT_CHARS[i] : 'Scout' };
-  });
-  localStorage.setItem('teamBots', JSON.stringify(bots));
-  localStorage.removeItem('mapState'); // clear any stale state from a previous session
   showToast('Launching Compound...');
-  setTimeout(()=>{ window.location.href='map.html'; }, 1800);
 }
 
 // toast
@@ -833,6 +869,147 @@ function showToast(msg){
   clearTimeout(toastTimer);
   toastTimer=setTimeout(()=>t.classList.remove('show'),2200);
 }
+
+// ═══════════════════════════════════════════════
+//  ANNOUNCEMENT SYSTEM
+// ═══════════════════════════════════════════════
+const Announce = (function(){
+  const bigEl    = document.getElementById('announce-big');
+  const bigText  = bigEl.querySelector('.text');
+  const subEl    = document.getElementById('announce-sub');
+  const subText  = subEl.querySelector('.text');
+  const loopEl   = document.getElementById('announce-loop');
+  const loopText = loopEl.querySelector('.text');
+
+  let loopTimer = null;
+  let matchStarting = false;
+
+  // ── show/hide helpers ──
+  function showBig(msg){
+    bigText.textContent = msg;
+    bigEl.classList.add('visible');
+  }
+  function hideBig(){
+    bigEl.classList.remove('visible');
+  }
+  function showSub(msg){
+    subText.textContent = msg;
+    subEl.classList.add('visible');
+  }
+  function hideSub(){
+    subEl.classList.remove('visible');
+  }
+  function showLoop(msg){
+    loopText.textContent = msg;
+    loopEl.classList.add('visible');
+  }
+  function hideLoop(){
+    loopEl.classList.remove('visible');
+  }
+
+  // ── on-join intro sequence ──
+  function playIntro(){
+    // Message 1: "SURVIVE THE STAKES" for 2.5s
+    showBig('SURVIVE THE STAKES');
+
+    setTimeout(function(){
+      hideBig();
+      // small gap for transition
+      setTimeout(function(){
+        // Message 2: "DIE... AND YOU BECOME THE MONSTER" for 2.5s
+        showBig('DIE... AND YOU BECOME THE MONSTER');
+
+        setTimeout(function(){
+          hideBig();
+          // Follow-up smaller message
+          setTimeout(function(){
+            showSub('Last player alive wins');
+            // fade out after 3s
+            setTimeout(function(){
+              hideSub();
+              // start looping announcements after intro
+              startLoop();
+            }, 3000);
+          }, 400);
+        }, 2500);
+      }, 300);
+    }, 2500);
+  }
+
+  // ── looping lobby announcements ──
+  const LOOP_MESSAGES = [
+    'Trials select players at random',
+    'Winners change the world',
+    'Losers return as hunters',
+    'Stay alive at all costs',
+    'Your friends will turn on you',
+  ];
+  let loopIndex = 0;
+
+  function startLoop(){
+    if(matchStarting) return;
+    showNextLoop();
+  }
+
+  function showNextLoop(){
+    if(matchStarting) return;
+    showLoop(LOOP_MESSAGES[loopIndex]);
+    loopIndex = (loopIndex + 1) % LOOP_MESSAGES.length;
+    // show for 4s, hide, wait, then show next — total cycle 8-12s
+    loopTimer = setTimeout(function(){
+      hideLoop();
+      const pause = 4000 + Math.random() * 4000; // 4-8s pause
+      loopTimer = setTimeout(showNextLoop, pause);
+    }, 4000);
+  }
+
+  function stopLoop(){
+    clearTimeout(loopTimer);
+    hideLoop();
+  }
+
+  // ── pre-match start sequence ──
+  function playMatchStart(onDone){
+    matchStarting = true;
+    stopLoop();
+    hideSub();
+
+    showBig('PREPARE YOURSELF');
+
+    setTimeout(function(){
+      hideBig();
+      setTimeout(function(){
+        showBig('ENTERING THE TRIALS...');
+        setTimeout(function(){
+          hideBig();
+          if(onDone) onDone();
+        }, 2500);
+      }, 300);
+    }, 2000);
+  }
+
+  return { playIntro, playMatchStart, stopLoop };
+})();
+
+// fire intro immediately on load
+Announce.playIntro();
+
+// hook into startGame so match-start announcements play before redirect
+(function(){
+  const _origStart = startGame;
+  startGame = function(){
+    Announce.playMatchStart(function(){
+      // persist team bots
+      const bots = teamMembers.filter(n=>n!=='You').map(n=>{
+        const i = BOT_NAMES.indexOf(n);
+        return { name: n, char: i>=0 ? BOT_CHARS[i] : 'Scout' };
+      });
+      localStorage.setItem('teamBots', JSON.stringify(bots));
+      localStorage.removeItem('mapState');
+      window.location.href = 'map.html';
+    });
+  };
+})();
 </script>
 </body>
 </html>

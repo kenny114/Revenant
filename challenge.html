@@ -1073,9 +1073,21 @@ function selectCompetitors() {
   spectators  = ALL_PLAYERS.filter(p=>p!==competitorA && p!==competitorB);
 
   // assign stakes — winner's stake gets applied to the world
-  const sIdx = Math.floor(Math.random()*STAKES.length);
-  stakeA = STAKES[sIdx];
-  stakeB = STAKES[(sIdx + 1) % STAKES.length];
+  // filter out stakes already active so duplicates can't be picked
+  const available = STAKES.filter(s => !worldStakes.includes(s));
+  if (available.length >= 2) {
+    // shuffle and pick 2 distinct stakes
+    const shuffled = available.sort(() => Math.random() - 0.5);
+    stakeA = shuffled[0];
+    stakeB = shuffled[1];
+  } else if (available.length === 1) {
+    stakeA = available[0];
+    stakeB = available[0]; // only one left, both get the same
+  } else {
+    // all stakes applied — shouldn't reach here, but fallback
+    stakeA = STAKES[0];
+    stakeB = STAKES[1];
+  }
 
   document.getElementById('name-a').textContent  = competitorA;
   document.getElementById('stake-a').textContent = 'Win stake: '+stakeA;
@@ -1203,6 +1215,9 @@ function returnToMap() {
       s.worldStakes  = worldStakes;   // cumulative world-active stakes
       s.playerLives  = playerLives;   // updated lives for all players
       s.fromChallenge = true;         // tells map.html this is a genuine return, not a stale entry
+      s.challengeWinner = winnerName;  // tells map.html who won so announcements can fire
+      // Flag who was newly eliminated this challenge so map.html can show toasts
+      s.newlyEliminated = Object.keys(playerLives).filter(n => playerLives[n] <= 0 && (s.prevLives || {})[n] > 0);
       localStorage.setItem('mapState', JSON.stringify(s));
     }
   } catch(e) {}
