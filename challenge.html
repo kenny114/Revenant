@@ -132,6 +132,7 @@ canvas { display:block; }
 }
 </style>
 </head>
+<script async src="https://vibej.am/2026/widget.js"></script>
 <body>
 
 <div id="tele-flash"></div>
@@ -1179,7 +1180,7 @@ function startRound() {
   setPhaseLabel('Get ready...');
 
   // Go straight into countdown — no announce overlay
-  showCountdown(3, ()=>{
+  showCountdown(2, ()=>{
     roundPhase='play';
     minigameActive=true;
     startMinigame();
@@ -1340,7 +1341,7 @@ generateBracket();
 if(ALL_PLAYERS.length < 2) {
   flashTeleport(()=>{ setTimeout(returnToMap, 1200); });
 } else {
-  flashTeleport(()=>{ setTimeout(startRound, 800); });
+  flashTeleport(()=>{ setTimeout(startRound, 150); });
 }
 
 })();

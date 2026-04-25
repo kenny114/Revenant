@@ -391,6 +391,7 @@ canvas { display:block; }
 #teleport-overlay.flash .to-text { opacity:1; }
 </style>
 </head>
+<script async src="https://vibej.am/2026/widget.js"></script>
 <body>
 <div id="err"></div>
 <div id="cross"></div>
@@ -490,6 +491,7 @@ window.onerror = (msg,src,line,col,err) => {
 };
 </script>
 <script src="three.min.js"></script>
+<script src="/socket.io/socket.io.js"></script>
 <script>
 if (typeof THREE === 'undefined') {
   document.getElementById('err').style.display = 'block';
@@ -517,17 +519,25 @@ const scene = new THREE.Scene();
 {
   const _sm = new THREE.ShaderMaterial({
     uniforms: {
-      uTop: { value: new THREE.Color(0x0a2a52) },
-      uMid: { value: new THREE.Color(0x1a74bc) },
-      uHor: { value: new THREE.Color(0xa8d0e8) },
+      uTop: { value: new THREE.Color(0x061628) },
+      uMid: { value: new THREE.Color(0x1060aa) },
+      uHor: { value: new THREE.Color(0x8ec8e8) },
+      uGlow:{ value: new THREE.Color(0xdde8f0) },
     },
-    vertexShader:   `varying vec3 vP; void main(){ vP=(modelMatrix*vec4(position,1.)).xyz; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }`,
-    fragmentShader: `uniform vec3 uTop,uMid,uHor; varying vec3 vP; void main(){ float h=normalize(vP).y; vec3 c=mix(uHor,uMid,smoothstep(-0.05,0.28,h)); c=mix(c,uTop,smoothstep(0.22,1.0,h)); gl_FragColor=vec4(c,1.0); }`,
+    vertexShader: `varying vec3 vP; void main(){ vP=(modelMatrix*vec4(position,1.)).xyz; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }`,
+    fragmentShader: `uniform vec3 uTop,uMid,uHor,uGlow; varying vec3 vP;
+      void main(){
+        float h=normalize(vP).y;
+        vec3 c=mix(uGlow,uHor,smoothstep(-0.06,0.06,h));
+        c=mix(c,uMid,smoothstep(0.04,0.32,h));
+        c=mix(c,uTop,smoothstep(0.28,1.0,h));
+        gl_FragColor=vec4(c,1.0);
+      }`,
     side: THREE.BackSide, depthWrite: false, fog: false,
   });
-  scene.add(new THREE.Mesh(new THREE.SphereGeometry(490,32,16), _sm));
+  scene.add(new THREE.Mesh(new THREE.SphereGeometry(490,32,18), _sm));
 }
-scene.fog = new THREE.FogExp2(0xa8d0e8, 0.0042);
+scene.fog = new THREE.FogExp2(0x9ecfe8, 0.0038);
 
 const camera = new THREE.PerspectiveCamera(68, innerWidth / innerHeight, 0.1, 600);
 camera.position.set(0, 10, 20);
@@ -575,12 +585,12 @@ const MAT = {
   leaf2:        new THREE.MeshStandardMaterial({ color: 0x378822, roughness: 0.90 }),
   leaf3:        new THREE.MeshStandardMaterial({ color: 0x44a030, roughness: 0.90 }),
   rock:         new THREE.MeshStandardMaterial({ color: 0x584840, roughness: 0.96 }),
-  bWall:        new THREE.MeshStandardMaterial({ color: 0xf0ece2, roughness: 0.82 }),
-  bRoof:        new THREE.MeshStandardMaterial({ color: 0x7c5c40, roughness: 0.88 }),
-  bRoofGable:   new THREE.MeshStandardMaterial({ color: 0x6a4c34, roughness: 0.90 }),
+  bWall:        new THREE.MeshStandardMaterial({ color: 0xfafaf8, roughness: 0.80 }),
+  bRoof:        new THREE.MeshStandardMaterial({ color: 0x26262a, roughness: 0.85 }),
+  bRoofGable:   new THREE.MeshStandardMaterial({ color: 0x1e1e22, roughness: 0.88 }),
   bpLine:       new THREE.LineBasicMaterial({ color: 0x2266ee }),
   // windows glow warm — as if rooms are lit inside
-  bpGlass:      new THREE.MeshStandardMaterial({ color: 0xffeebb, emissive: 0xcc8820, emissiveIntensity: 0.55, transparent: true, opacity: 0.30, side: THREE.DoubleSide }),
+  bpGlass:      new THREE.MeshStandardMaterial({ color: 0xffe8a0, emissive: 0xdd6600, emissiveIntensity: 1.1, transparent: true, opacity: 0.55, side: THREE.DoubleSide }),
   // outer district buildings
   obWall:       new THREE.MeshStandardMaterial({ color: 0xece4d2, roughness: 0.84 }),
   obRoof:       new THREE.MeshStandardMaterial({ color: 0x8c7060, roughness: 0.88 }),
@@ -596,16 +606,16 @@ const MAT = {
   cityMark:     new THREE.MeshStandardMaterial({ color: 0xe4e0da, roughness: 0.85 }),
   lampPost:     new THREE.MeshStandardMaterial({ color: 0x38383e, roughness: 0.52, metalness: 0.65 }),
   lampGlow:     new THREE.MeshStandardMaterial({ color: 0xffeeaa, emissive: 0xffdd44, emissiveIntensity: 1.4, roughness: 0.5 }),
-  cityWallA:    new THREE.MeshStandardMaterial({ color: 0xf4ede0, roughness: 0.83 }),
-  cityWallB:    new THREE.MeshStandardMaterial({ color: 0xe8e0d0, roughness: 0.84 }),
-  cityWallC:    new THREE.MeshStandardMaterial({ color: 0xdce4d4, roughness: 0.84 }),
-  cityRoofA:    new THREE.MeshStandardMaterial({ color: 0x8e5a42, roughness: 0.88 }),
-  cityRoofB:    new THREE.MeshStandardMaterial({ color: 0x6e7a5a, roughness: 0.88 }),
-  cityRoofC:    new THREE.MeshStandardMaterial({ color: 0x506272, roughness: 0.88 }),
-  cityRoofD:    new THREE.MeshStandardMaterial({ color: 0x8e6a4e, roughness: 0.88 }),
-  cityGableA:   new THREE.MeshStandardMaterial({ color: 0x744830, roughness: 0.90 }),
-  cityGableB:   new THREE.MeshStandardMaterial({ color: 0x526040, roughness: 0.90 }),
-  cityGableC:   new THREE.MeshStandardMaterial({ color: 0x385060, roughness: 0.90 }),
+  cityWallA:    new THREE.MeshStandardMaterial({ color: 0xf8f7f3, roughness: 0.80 }),
+  cityWallB:    new THREE.MeshStandardMaterial({ color: 0xf0ede4, roughness: 0.82 }),
+  cityWallC:    new THREE.MeshStandardMaterial({ color: 0xe8edf2, roughness: 0.82 }),
+  cityRoofA:    new THREE.MeshStandardMaterial({ color: 0x222226, roughness: 0.85 }),
+  cityRoofB:    new THREE.MeshStandardMaterial({ color: 0x2a2e34, roughness: 0.85 }),
+  cityRoofC:    new THREE.MeshStandardMaterial({ color: 0x28282e, roughness: 0.85 }),
+  cityRoofD:    new THREE.MeshStandardMaterial({ color: 0x303030, roughness: 0.85 }),
+  cityGableA:   new THREE.MeshStandardMaterial({ color: 0x1e1e22, roughness: 0.88 }),
+  cityGableB:   new THREE.MeshStandardMaterial({ color: 0x242830, roughness: 0.88 }),
+  cityGableC:   new THREE.MeshStandardMaterial({ color: 0x222226, roughness: 0.88 }),
   plaza:        new THREE.MeshStandardMaterial({ color: 0xc8c2b8, roughness: 0.88 }),
   plazaAccent:  new THREE.MeshStandardMaterial({ color: 0xe2dcd4, roughness: 0.85 }),
   pergola:      new THREE.MeshStandardMaterial({ color: 0x9a8870, roughness: 0.88 }),
@@ -651,7 +661,7 @@ function edges() { return null; }
 // ═══════════════════════════════════════════════
 function mkGable(w, d, peakH, x, yBase, z, wallMat) {
   wallMat = wallMat || MAT.bRoofGable;
-  const hw = w/2 + 0.45, hd = d/2 + 0.35;
+  const hw = w/2 + 0.65, hd = d/2 + 0.55;
   const v = new Float32Array([
     -hw, 0,  hd,  hw, 0,  hd,  0, peakH,  hd,   // front
     -hw, 0, -hd,  hw, 0, -hd,  0, peakH, -hd,   // back
@@ -705,6 +715,15 @@ function posts(x, z, w, d, h) {
     mkCyl(0.2, 0.2, h, 6, MAT.cobble, x+ox, h/2, z+oz)
   );
 }
+// Chimney — sits at (cx, cz), rises from wallH through the roof
+function chimney(cx, cz, wallH, peakH, mat) {
+  mat = mat || MAT.cobble;
+  const ch = peakH * 0.55 + 2.2;
+  mkBox(1.05, ch, 1.05, mat, cx, wallH + ch * 0.5, cz);
+  mkBox(1.42, 0.26, 1.42, mat, cx, wallH + ch + 0.13, cz);  // cap
+  mkBox(0.32, 0.5,  0.32, mat, cx - 0.3, wallH + ch + 0.5, cz); // pots
+  mkBox(0.32, 0.5,  0.32, mat, cx + 0.3, wallH + ch + 0.5, cz);
+}
 
 // ═══════════════════════════════════════════════
 //  BUILDING TYPES
@@ -715,13 +734,14 @@ function buildRect(x, z, w, d, h, opts) {
   opts = opts || {};
   const wm  = opts.wallMat  || MAT.bWall;
   const rm  = opts.roofMat  || MAT.bRoof;
-  const gm  = opts.gableMat || MAT.bRoofGable;
+  const gm  = opts.gableMat || rm;
   mkBox(w, h, d, wm, x, h/2, z);
   edges(w, h, d, x, h/2, z);
   if (opts.gable) {
-    mkGable(w, d, h*0.58, x, h, z, gm);
+    mkBox(w+1.6, 0.3, d+1.6, rm, x, h+0.15, z);  // eave board
+    mkGable(w, d, h*0.78, x, h, z, gm);
   } else {
-    mkBox(w+1.4, 0.72, d+1.4, rm, x, h+0.36, z);
+    mkBox(w+2.2, 0.48, d+2.2, rm, x, h+0.24, z);
   }
   if (opts.rooms) opts.rooms.forEach(r => {
     if (r.axis==='x') edges(0.12, h-0.3, d-0.3, x + (-w/2+w*r.pct), h/2, z);
@@ -731,7 +751,6 @@ function buildRect(x, z, w, d, h, opts) {
     mkWindow(x, z, w, d, h, wn.face, wn.pos||0, wn.sw, wn.sh, wn.wy)
   );
   if (opts.door) mkDoor(x, z, w, d, h, opts.door.face, opts.door.pos||0, opts.door.dw, opts.door.dh);
-  posts(x, z, w, d, h);
   addCol(x, z, w+0.5, d+0.5);
 }
 
@@ -744,8 +763,7 @@ function buildL(x, z, w1, d1, w2, d2, h, corner, opts) {
   // Main block at x,z
   mkBox(w1, h, d1, wm, x, h/2, z);
   edges(w1, h, d1, x, h/2, z);
-  mkBox(w1+1.4, 0.72, d1+1.4, rm, x, h+0.36, z);
-  posts(x, z, w1, d1, h);
+  mkBox(w1+2.2, 0.48, d1+2.2, rm, x, h+0.24, z);
 
   // Wing position
   let wx = x, wz = z;
@@ -755,8 +773,7 @@ function buildL(x, z, w1, d1, w2, d2, h, corner, opts) {
   if (corner==='sw') { wx = x - w1/2 - w2/2;  wz = z + d1/2 - d2/2; }
   mkBox(w2, h-0.5, d2, wm, wx, (h-0.5)/2, wz);
   edges(w2, h-0.5, d2, wx, (h-0.5)/2, wz);
-  mkBox(w2+1.4, 0.72, d2+1.4, rm, wx, h-0.5+0.36, wz);
-  posts(wx, wz, w2, d2, h-0.5);
+  mkBox(w2+2.2, 0.48, d2+2.2, rm, wx, h-0.5+0.24, wz);
 
   if (opts.wins) opts.wins.forEach(wn => {
     const bx2 = wn.wing ? wx : x;
@@ -795,19 +812,21 @@ function buildTower(x, z, r, h, opts) {
   addCol(x, z, r*2+1, r*2+1);
 }
 
-// ── Type D: Small cabin (tiny 1-room gable)
+// ── Type D: Charming gabled cottage
 function buildCabin(x, z, opts) {
   opts = opts || {};
-  const w=8, d=7, h=4.5;
-  const wm = opts.wallMat || MAT.bWall;
+  const w=9, d=7, h=5;
+  const wm = opts.wallMat || MAT.cityWallA;
+  const rm = opts.roofMat || MAT.cityRoofA;
   mkBox(w, h, d, wm, x, h/2, z);
   edges(w, h, d, x, h/2, z);
-  mkGable(w, d, h*0.7, x, h, z, opts.gableMat||MAT.bRoofGable);
-  mkWindow(x, z, w, d, h, 'n',  1.5, 1.6, 1.1);
-  mkWindow(x, z, w, d, h, 'n', -1.5, 1.6, 1.1);
-  mkWindow(x, z, w, d, h, 'e',  0,   1.6, 1.1);
-  mkDoor(x, z, w, d, h, 's', 0, 2.0);
-  posts(x, z, w, d, h);
+  mkBox(w+1.6, 0.3, d+1.6, rm, x, h+0.15, z);   // eave board
+  mkGable(w, d, h*0.78, x, h, z, rm);
+  mkWindow(x, z, w, d, h, 'n',  2,   2.4, 1.35);
+  mkWindow(x, z, w, d, h, 'n', -2,   2.4, 1.35);
+  mkWindow(x, z, w, d, h, 'e',  0,   2.2, 1.35);
+  mkDoor(x, z, w, d, h, 's', 0, 2.2);
+  chimney(x + w*0.22, z - d*0.2, h, h*0.78, MAT.cobble);
   addCol(x, z, w+0.5, d+0.5);
 }
 
@@ -819,14 +838,12 @@ function buildT(x, z, w, d, wingW, wingD, h, opts) {
   // Main bar
   mkBox(w, h, d, wm, x, h/2, z);
   edges(w, h, d, x, h/2, z);
-  mkBox(w+1.4, 0.72, d+1.4, rm, x, h+0.36, z);
-  posts(x, z, w, d, h);
+  mkBox(w+2.2, 0.48, d+2.2, rm, x, h+0.24, z);
   // Forward wing (south)
   const wgz = z + d/2 + wingD/2;
   mkBox(wingW, h-1, wingD, wm, x, (h-1)/2, wgz);
   edges(wingW, h-1, wingD, x, (h-1)/2, wgz);
-  mkGable(wingW, wingD, (h-1)*0.6, x, h-1, wgz, opts.gableMat||MAT.bRoofGable);
-  posts(x, wgz, wingW, wingD, h-1);
+  mkBox(wingW+2.2, 0.48, wingD+2.2, rm, x, (h-1)+0.24, wgz);
   if (opts.wins) opts.wins.forEach(wn => {
     mkWindow(x, z, w, d, h, wn.face, wn.pos||0, wn.sw, wn.sh, wn.wy);
   });
@@ -839,7 +856,6 @@ function buildT(x, z, w, d, wingW, wingD, h, opts) {
 function building(x, z, w, d, h, opts) {
   opts = opts || {};
   buildRect(x, z, w, d, h, {
-    gable: opts.gable,
     rooms: opts.rooms,
     wins:  opts.wins,
     door:  opts.door,
@@ -1014,8 +1030,8 @@ building(-30,-26,17,13,6.5,{
   wins:[{face:'n',pos:-4,sw:3,sh:1.4},{face:'n',pos:2,sw:3,sh:1.4},{face:'w',pos:-2,sw:2.5,sh:1.4},{face:'w',pos:3,sw:2.5,sh:1.4}],
   door:{face:'s',pos:0},
 });
-building(-4,-30,9,8,5.5,{ gable:true,
-  wins:[{face:'n',pos:-1.5,sw:2,sh:1.2},{face:'n',pos:1.5,sw:2,sh:1.2}],
+building(-4,-30,9,8,5.5,{
+  wins:[{face:'n',pos:-1.5,sw:2.2,sh:1.3},{face:'n',pos:1.5,sw:2.2,sh:1.3}],
   door:{face:'s',pos:0,dw:2.2},
 });
 building(29,-25,19,11,6.5,{
@@ -1051,8 +1067,8 @@ building(-28,26,17,12,6.5,{
   wins:[{face:'s',pos:-4,sw:2.5,sh:1.4},{face:'s',pos:1,sw:2.5,sh:1.4},{face:'w',pos:-1,sw:2,sh:1.4},{face:'w',pos:3,sw:2,sh:1.4}],
   door:{face:'n',pos:0},
 });
-building(5,29,9,8,5.5,{ gable:true,
-  wins:[{face:'s',pos:-1.5,sw:2,sh:1.2},{face:'s',pos:1.5,sw:2,sh:1.2}],
+building(5,29,9,8,5.5,{
+  wins:[{face:'s',pos:-1.5,sw:2.2,sh:1.3},{face:'s',pos:1.5,sw:2.2,sh:1.3}],
   door:{face:'n',pos:0,dw:2.2},
 });
 building(30,26,19,12,6.5,{
@@ -1107,55 +1123,64 @@ mkBox(PWT,PWH,56,MAT.perimWall, PW,PWH/2, 56); addCol( PW, 56,PWT,56);
 mkBox(120,0.22,50,MAT.citySidewalk,-5,0.20,-97);
 
 // Row A – West block (x: -110 to -40, z: -78 to -90)
-buildRect(-100,-83, 13,9, 5.5,{ gable:true, wallMat:MAT.cityWallA, roofMat:MAT.cityRoofA, gableMat:MAT.cityGableA,
+buildRect(-100,-83, 13,9, 5.5,{ gable:true, wallMat:MAT.cityWallA, roofMat:MAT.cityRoofA,
   rooms:[{axis:'x',pct:0.5}],
-  wins:[{face:'s',pos:-3,sw:2,sh:1.2},{face:'s',pos:3,sw:2,sh:1.2},{face:'w',pos:0,sw:1.8,sh:1.2}],
+  wins:[{face:'s',pos:-3,sw:2.4,sh:1.4},{face:'s',pos:3,sw:2.4,sh:1.4},{face:'w',pos:0,sw:2.2,sh:1.4}],
   door:{face:'n',pos:0},
 });
 buildL(-80,-82, 11,8, 6,6, 5.5,'nw',{ wallMat:MAT.cityWallB, roofMat:MAT.cityRoofB,
-  wins:[{face:'s',pos:-2,sw:2,sh:1.1},{face:'e',pos:0,sw:1.8,sh:1.1},{face:'n',wing:true,pos:0,sw:1.8,sh:1.1}],
+  wins:[{face:'s',pos:-2,sw:2.4,sh:1.4},{face:'e',pos:0,sw:2.2,sh:1.4},{face:'n',wing:true,pos:0,sw:2.2,sh:1.4}],
   door:{face:'s',pos:2,dw:2},
 });
-buildRect(-58,-84, 10,8, 5,{ gable:true, wallMat:MAT.cityWallC, roofMat:MAT.cityRoofC, gableMat:MAT.cityGableC,
-  wins:[{face:'s',pos:-2,sw:1.8,sh:1.1},{face:'s',pos:2,sw:1.8,sh:1.1}],
+buildRect(-58,-84, 10,8, 5,{ gable:true, wallMat:MAT.cityWallC, roofMat:MAT.cityRoofC,
+  wins:[{face:'s',pos:-2,sw:2.4,sh:1.4},{face:'s',pos:2,sw:2.4,sh:1.4}],
   door:{face:'n',pos:0,dw:2},
 });
+chimney(-58+1.8, -84-1.5, 5, 5*0.78);
 
 // Row A – East block (x: +30 to +110, z: -78 to -90)
-buildRect(45,-83, 12,9, 5.5,{ gable:true, wallMat:MAT.cityWallB, roofMat:MAT.cityRoofB, gableMat:MAT.cityGableB,
+buildRect(45,-83, 12,9, 5.5,{ gable:true, wallMat:MAT.cityWallB, roofMat:MAT.cityRoofB,
   rooms:[{axis:'x',pct:0.5}],
-  wins:[{face:'s',pos:-2.5,sw:2,sh:1.2},{face:'s',pos:2.5,sw:2,sh:1.2},{face:'e',pos:0,sw:1.8,sh:1.2}],
+  wins:[{face:'s',pos:-2.5,sw:2.4,sh:1.4},{face:'s',pos:2.5,sw:2.4,sh:1.4},{face:'e',pos:0,sw:2.2,sh:1.4}],
   door:{face:'n',pos:0},
 });
-buildT(75,-82, 14,9, 7,6, 5.5,{ wallMat:MAT.cityWallA, roofMat:MAT.cityRoofA, gableMat:MAT.cityGableA,
-  wins:[{face:'n',pos:-3,sw:2,sh:1.2},{face:'n',pos:3,sw:2,sh:1.2},{face:'e',pos:0,sw:1.8,sh:1.2}],
+chimney(45+2.5, -83-2, 5.5, 5.5*0.78);
+buildT(75,-82, 14,9, 7,6, 5.5,{ wallMat:MAT.cityWallA, roofMat:MAT.cityRoofA,
+  wins:[{face:'n',pos:-3,sw:2.4,sh:1.4},{face:'n',pos:3,sw:2.4,sh:1.4},{face:'e',pos:0,sw:2.2,sh:1.4}],
 });
-buildRect(105,-83, 11,8, 5,{ gable:true, wallMat:MAT.cityWallC, roofMat:MAT.cityRoofC, gableMat:MAT.cityGableC,
-  wins:[{face:'s',pos:-2,sw:1.8,sh:1.1},{face:'s',pos:2,sw:1.8,sh:1.1},{face:'w',pos:0,sw:1.6,sh:1.1}],
+buildRect(105,-83, 11,8, 5,{ gable:true, wallMat:MAT.cityWallC, roofMat:MAT.cityRoofC,
+  wins:[{face:'s',pos:-2,sw:2.4,sh:1.4},{face:'s',pos:2,sw:2.4,sh:1.4},{face:'w',pos:0,sw:2,sh:1.4}],
   door:{face:'n',pos:0},
 });
 
 // Row B – deeper (z: -100 to -115)
-buildCabin(-100,-108,{ wallMat:MAT.cityWallA, gableMat:MAT.cityGableA });
+buildCabin(-100,-108,{ wallMat:MAT.cityWallA, roofMat:MAT.cityRoofA });
 buildL(-75,-107, 12,9, 7,7, 5.5,'ne',{ wallMat:MAT.cityWallB, roofMat:MAT.cityRoofB,
-  wins:[{face:'s',pos:-2,sw:2,sh:1.1},{face:'e',wing:true,pos:0,sw:1.8,sh:1.1}],
+  wins:[{face:'s',pos:-2,sw:2.4,sh:1.4},{face:'e',wing:true,pos:0,sw:2.2,sh:1.4}],
   door:{face:'s',pos:2,dw:2},
 });
-buildRect(-45,-108, 13,9, 6,{ wallMat:MAT.cityWallC, roofMat:MAT.cityRoofC,
+buildRect(-45,-108, 13,9, 6,{ gable:true, wallMat:MAT.cityWallC, roofMat:MAT.cityRoofC,
   rooms:[{axis:'x',pct:0.45}],
-  wins:[{face:'s',pos:-3,sw:2,sh:1.2},{face:'s',pos:3,sw:2,sh:1.2}],
+  wins:[{face:'s',pos:-3,sw:2.4,sh:1.4},{face:'s',pos:3,sw:2.4,sh:1.4}],
   door:{face:'n',pos:0},
 });
-buildRect(20,-108, 10,8, 5,{ gable:true, wallMat:MAT.cityWallA, roofMat:MAT.cityRoofA, gableMat:MAT.cityGableA,
-  wins:[{face:'s',pos:-2,sw:1.8,sh:1.1},{face:'s',pos:2,sw:1.8,sh:1.1}],
+chimney(-45+2, -108-2, 6, 6*0.78);
+buildRect(20,-108, 10,8, 5,{ gable:true, wallMat:MAT.cityWallA, roofMat:MAT.cityRoofA,
+  wins:[{face:'s',pos:-2,sw:2.4,sh:1.4},{face:'s',pos:2,sw:2.4,sh:1.4}],
   door:{face:'n',pos:0},
 });
-buildRect(55,-107, 14,10, 6,{ wallMat:MAT.cityWallB, roofMat:MAT.cityRoofB,
+buildRect(55,-107, 14,10, 6,{ gable:true, wallMat:MAT.cityWallB, roofMat:MAT.cityRoofB,
   rooms:[{axis:'z',pct:0.5}],
-  wins:[{face:'s',pos:-3,sw:2,sh:1.2},{face:'s',pos:3,sw:2,sh:1.2},{face:'e',pos:0,sw:1.8,sh:1.2}],
+  wins:[{face:'s',pos:-3,sw:2.4,sh:1.4},{face:'s',pos:3,sw:2.4,sh:1.4},{face:'e',pos:0,sw:2.2,sh:1.4}],
   door:{face:'n',pos:0},
 });
-buildCabin(95,-108,{ wallMat:MAT.cityWallC, gableMat:MAT.cityGableC });
+buildCabin(95,-108,{ wallMat:MAT.cityWallC, roofMat:MAT.cityRoofC });
+// Extra north row B fill – gap at ~x=78
+buildRect(78,-108, 11,8, 5,{ gable:true, wallMat:MAT.cityWallA, roofMat:MAT.cityRoofD,
+  wins:[{face:'s',pos:-2,sw:2.4,sh:1.4},{face:'s',pos:2,sw:2.4,sh:1.4}],
+  door:{face:'n',pos:0},
+});
+chimney(78+2, -108-1.8, 5, 5*0.78);
 
 // North small park (between rows, near centre road)
 mkBox(18,0.22,12,MAT.parkGrass, -5,-91,0.31);
@@ -1207,26 +1232,27 @@ buildRect(42,82, 18,12, 7,{ wallMat:MAT.cityWallB, roofMat:MAT.cityRoofC,
 });
 
 // South back row buildings
-buildT(-90,100, 16,10, 8,7, 6,{ wallMat:MAT.cityWallC, roofMat:MAT.cityRoofB, gableMat:MAT.cityGableB,
+buildT(-90,100, 16,10, 8,7, 6,{ wallMat:MAT.cityWallC, roofMat:MAT.cityRoofB,
   wins:[{face:'w',pos:-3,sw:2.2,sh:1.3},{face:'w',pos:3,sw:2.2,sh:1.3},{face:'n',pos:0,sw:2,sh:1.3}],
 });
 buildL(-55,103, 12,9, 7,7, 5.5,'nw',{ wallMat:MAT.cityWallA, roofMat:MAT.cityRoofA,
   wins:[{face:'s',pos:-2,sw:2,sh:1.1},{face:'w',pos:0,sw:1.8,sh:1.1}],
   door:{face:'n',pos:0,dw:2},
 });
-buildRect(-20,105, 13,9, 6,{ gable:true, wallMat:MAT.cityWallB, roofMat:MAT.cityRoofB, gableMat:MAT.cityGableB,
-  wins:[{face:'s',pos:-2.5,sw:2,sh:1.2},{face:'s',pos:2.5,sw:2,sh:1.2}],
+buildRect(-20,105, 13,9, 6,{ gable:true, wallMat:MAT.cityWallB, roofMat:MAT.cityRoofB,
+  wins:[{face:'s',pos:-2.5,sw:2.4,sh:1.4},{face:'s',pos:2.5,sw:2.4,sh:1.4}],
   door:{face:'n',pos:0},
 });
-buildRect(20,105, 13,9, 6,{ gable:true, wallMat:MAT.cityWallC, roofMat:MAT.cityRoofC, gableMat:MAT.cityGableC,
-  wins:[{face:'s',pos:-2.5,sw:2,sh:1.2},{face:'s',pos:2.5,sw:2,sh:1.2}],
+chimney(-20+2, 105-2.5, 6, 6*0.78);
+buildRect(20,105, 13,9, 6,{ gable:true, wallMat:MAT.cityWallC, roofMat:MAT.cityRoofC,
+  wins:[{face:'s',pos:-2.5,sw:2.4,sh:1.4},{face:'s',pos:2.5,sw:2.4,sh:1.4}],
   door:{face:'n',pos:0},
 });
 buildL(55,103, 12,9, 7,7, 5.5,'ne',{ wallMat:MAT.cityWallA, roofMat:MAT.cityRoofD,
-  wins:[{face:'s',pos:-2,sw:2,sh:1.1},{face:'e',pos:0,sw:1.8,sh:1.1}],
+  wins:[{face:'s',pos:-2,sw:2.2,sh:1.3},{face:'e',pos:0,sw:2,sh:1.3}],
   door:{face:'n',pos:0,dw:2},
 });
-buildT(90,100, 16,10, 8,7, 6,{ wallMat:MAT.cityWallB, roofMat:MAT.cityRoofA, gableMat:MAT.cityGableA,
+buildT(90,100, 16,10, 8,7, 6,{ wallMat:MAT.cityWallB, roofMat:MAT.cityRoofA,
   wins:[{face:'e',pos:-3,sw:2.2,sh:1.3},{face:'e',pos:3,sw:2.2,sh:1.3},{face:'n',pos:0,sw:2,sh:1.3}],
 });
 
@@ -1262,20 +1288,33 @@ addCol(-98,0,6,6);
 );
 
 // West residential rows
-buildRect(-82,-50, 12,9, 6,{ gable:true, wallMat:MAT.cityWallA, roofMat:MAT.cityRoofA, gableMat:MAT.cityGableA,
+buildRect(-82,-50, 12,9, 6,{ gable:true, wallMat:MAT.cityWallA, roofMat:MAT.cityRoofA,
   rooms:[{axis:'z',pct:0.5}],
-  wins:[{face:'w',pos:-2,sw:2,sh:1.2},{face:'w',pos:2,sw:2,sh:1.2},{face:'n',pos:0,sw:1.8,sh:1.2}],
+  wins:[{face:'w',pos:-2,sw:2.4,sh:1.4},{face:'w',pos:2,sw:2.4,sh:1.4},{face:'n',pos:0,sw:2.2,sh:1.4}],
   door:{face:'e',pos:0},
 });
+chimney(-82+2.5, -50-2.2, 6, 6*0.78);
 buildL(-108,-48, 11,9, 6,7, 5.5,'se',{ wallMat:MAT.cityWallB, roofMat:MAT.cityRoofB,
-  wins:[{face:'n',pos:-2,sw:2,sh:1.1},{face:'e',wing:true,pos:0,sw:1.8,sh:1.1}],
+  wins:[{face:'n',pos:-2,sw:2.2,sh:1.3},{face:'e',wing:true,pos:0,sw:2,sh:1.3}],
   door:{face:'e',pos:0,dw:2},
 });
-buildCabin(-82,50,{ wallMat:MAT.cityWallC, gableMat:MAT.cityGableC });
+// Extra west mid-north houses (fill gap between park and N road)
+buildRect(-82,-34, 11,8, 5.5,{ gable:true, wallMat:MAT.cityWallC, roofMat:MAT.cityRoofC,
+  wins:[{face:'w',pos:-1.5,sw:2.4,sh:1.4},{face:'n',pos:0,sw:2.4,sh:1.4}],
+  door:{face:'e',pos:0,dw:2},
+});
+buildCabin(-108,-32,{ wallMat:MAT.cityWallA, roofMat:MAT.cityRoofD });
+buildCabin(-82,50,{ wallMat:MAT.cityWallC, roofMat:MAT.cityRoofC });
 buildL(-108,48, 11,9, 6,7, 5.5,'ne',{ wallMat:MAT.cityWallA, roofMat:MAT.cityRoofD,
-  wins:[{face:'s',pos:-2,sw:2,sh:1.1},{face:'e',wing:true,pos:0,sw:1.8,sh:1.1}],
+  wins:[{face:'s',pos:-2,sw:2.2,sh:1.3},{face:'e',wing:true,pos:0,sw:2,sh:1.3}],
   door:{face:'e',pos:0,dw:2},
 });
+// Extra west mid-south houses
+buildRect(-82, 34, 11,8, 5.5,{ gable:true, wallMat:MAT.cityWallB, roofMat:MAT.cityRoofB,
+  wins:[{face:'w',pos:-1.5,sw:2.4,sh:1.4},{face:'s',pos:0,sw:2.4,sh:1.4}],
+  door:{face:'e',pos:0,dw:2},
+});
+buildCabin(-108, 32,{ wallMat:MAT.cityWallC, roofMat:MAT.cityRoofA });
 // Watchtower at NW park corner
 buildTower(-118,-30, 2.8,11,{ wallMat:MAT.cityWallC, roofMat:MAT.cityRoofC });
 buildTower(-118, 30, 2.8,11,{ wallMat:MAT.cityWallC, roofMat:MAT.cityRoofC });
@@ -1304,7 +1343,7 @@ buildRect(115,-55, 16,10, 7.5,{ wallMat:MAT.warehouse, roofMat:MAT.warehouseR,
 buildTower(122,-22, 3, 13,{ wallMat:MAT.perimTower, roofMat:MAT.cityRoofC });
 
 // Barracks block (centre)
-buildT(82,0, 18,11, 9,8, 7,{ wallMat:MAT.cityWallA, roofMat:MAT.cityRoofC, gableMat:MAT.cityGableC,
+buildT(82,0, 18,11, 9,8, 7,{ wallMat:MAT.cityWallA, roofMat:MAT.cityRoofC,
   wins:[{face:'w',pos:-4,sw:2.5,sh:1.4},{face:'w',pos:0,sw:2.5,sh:1.4},{face:'w',pos:4,sw:2.5,sh:1.4},{face:'n',pos:0,sw:2.2,sh:1.4}],
 });
 // Drill yard
@@ -1337,10 +1376,11 @@ buildTower(122,22, 3,13,{ wallMat:MAT.perimTower, roofMat:MAT.cityRoofC });
 //  CORNER CITY BLOCKS
 // ═══════════════════════════════════════════════
 // NW corner – residential cluster
-buildCabin(-108,-108,{ wallMat:MAT.cityWallA, gableMat:MAT.cityGableA });
-buildRect(-95,-110, 11,8, 5.5,{ gable:true, wallMat:MAT.cityWallB, roofMat:MAT.cityRoofB, gableMat:MAT.cityGableB,
-  wins:[{face:'s',pos:-2,sw:1.8,sh:1.1},{face:'s',pos:2,sw:1.8,sh:1.1}], door:{face:'n',pos:0},
+buildCabin(-108,-108,{ wallMat:MAT.cityWallA, roofMat:MAT.cityRoofA });
+buildRect(-95,-110, 11,8, 5.5,{ gable:true, wallMat:MAT.cityWallB, roofMat:MAT.cityRoofB,
+  wins:[{face:'s',pos:-2,sw:2.4,sh:1.4},{face:'s',pos:2,sw:2.4,sh:1.4}], door:{face:'n',pos:0},
 });
+chimney(-95+1.8, -110-1.8, 5.5, 5.5*0.78);
 buildTower(-120,-118, 2.5,10,{ wallMat:MAT.perimTower, roofMat:MAT.cityRoofC });
 
 // NE corner – industrial outpost
@@ -1358,9 +1398,9 @@ buildL(-95,108, 11,9, 6,7, 5.5,'ne',{ wallMat:MAT.cityWallC, roofMat:MAT.cityRoo
 buildTower(-118,118, 2.5,10,{ wallMat:MAT.perimTower, roofMat:MAT.cityRoofC });
 
 // SE corner – residential
-buildCabin(108,108,{ wallMat:MAT.cityWallB, gableMat:MAT.cityGableB });
-buildRect(95,110, 11,8, 5.5,{ gable:true, wallMat:MAT.cityWallA, roofMat:MAT.cityRoofA, gableMat:MAT.cityGableA,
-  wins:[{face:'n',pos:-2,sw:1.8,sh:1.1},{face:'n',pos:2,sw:1.8,sh:1.1}], door:{face:'s',pos:0},
+buildCabin(108,108,{ wallMat:MAT.cityWallB, roofMat:MAT.cityRoofB });
+buildRect(95,110, 11,8, 5.5,{ gable:true, wallMat:MAT.cityWallA, roofMat:MAT.cityRoofA,
+  wins:[{face:'n',pos:-2,sw:2.4,sh:1.4},{face:'n',pos:2,sw:2.4,sh:1.4}], door:{face:'s',pos:0},
 });
 buildTower(118,118, 2.5,10,{ wallMat:MAT.perimTower, roofMat:MAT.cityRoofC });
 
@@ -1383,11 +1423,11 @@ pocketGarden( 20, 110, 14, 10);
 pocketGarden(-75, 100, 12,  9);
 pocketGarden( 75, 100, 12,  9);
 
-// WEST district — gaps beside park
-pocketGarden(-83, -33, 10, 12);
-pocketGarden(-83,  33, 10, 12);
-pocketGarden(-113, -33, 10, 12);
-pocketGarden(-113,  33, 10, 12);
+// WEST district — gaps beside park (new houses fill ±33 slots)
+pocketGarden(-83, -43, 10,  8);
+pocketGarden(-83,  43, 10,  8);
+pocketGarden(-113, -42, 10,  8);
+pocketGarden(-113,  42, 10,  8);
 
 // EAST district — gaps between warehouses
 pocketGarden(110,  0, 12, 12);
@@ -1478,6 +1518,195 @@ function rock(x, z, s) {
 [[-60,10],[-60,22],[-60,-8],[60,-12],[60,16],[60,24],[18,58],[-12,58],[35,58]].forEach(p=>rock(p[0],p[1]));
 
 // ═══════════════════════════════════════════════
+//  SUN DISC
+// ═══════════════════════════════════════════════
+{
+  // Visual sun — positioned to match directional light source
+  const sunMesh = new THREE.Mesh(
+    new THREE.SphereGeometry(9, 20, 14),
+    new THREE.MeshBasicMaterial({ color: 0xfffce8, fog: false })
+  );
+  sunMesh.position.set(215, 270, -185);
+  scene.add(sunMesh);
+  // Inner corona
+  const corona1 = new THREE.Mesh(
+    new THREE.SphereGeometry(13.5, 20, 14),
+    new THREE.MeshBasicMaterial({ color: 0xfff5a0, transparent: true, opacity: 0.22, fog: false, side: THREE.BackSide })
+  );
+  corona1.position.copy(sunMesh.position);
+  scene.add(corona1);
+  // Outer corona halo
+  const corona2 = new THREE.Mesh(
+    new THREE.SphereGeometry(22, 20, 14),
+    new THREE.MeshBasicMaterial({ color: 0xffe880, transparent: true, opacity: 0.08, fog: false, side: THREE.BackSide })
+  );
+  corona2.position.copy(sunMesh.position);
+  scene.add(corona2);
+}
+
+// ═══════════════════════════════════════════════
+//  CLOUDS
+// ═══════════════════════════════════════════════
+const _clouds = [];
+function makeCloud(x, y, z, sw, sh, speed) {
+  const cv = document.createElement('canvas');
+  cv.width = 512; cv.height = 256;
+  const ctx = cv.getContext('2d');
+  const puffs = [
+    [75,  148, 72,  1.0],
+    [170, 118, 92,  1.0],
+    [270, 128, 105, 0.95],
+    [375, 140, 78,  0.95],
+    [445, 152, 62,  0.9],
+    [225, 158, 58,  0.85],
+    [135, 155, 50,  0.88],
+    [330, 115, 66,  0.92],
+  ];
+  puffs.forEach(([px, py, pr, op]) => {
+    const g = ctx.createRadialGradient(px, py, 0, px, py, pr);
+    g.addColorStop(0,    `rgba(255,255,255,${op})`);
+    g.addColorStop(0.5,  `rgba(240,248,255,${op*0.72})`);
+    g.addColorStop(0.85, `rgba(228,240,255,${op*0.3})`);
+    g.addColorStop(1,    'rgba(220,238,255,0)');
+    ctx.beginPath();
+    ctx.ellipse(px, py, pr, pr * 0.60, 0, 0, Math.PI * 2);
+    ctx.fillStyle = g;
+    ctx.fill();
+  });
+  const mat = new THREE.SpriteMaterial({
+    map: new THREE.CanvasTexture(cv),
+    transparent: true, depthWrite: false, fog: false, opacity: 0.88
+  });
+  const sp = new THREE.Sprite(mat);
+  sp.position.set(x, y, z);
+  sp.scale.set(sw, sh, 1);
+  scene.add(sp);
+  _clouds.push({ sp, speed: speed || 0, ox: x });
+  return sp;
+}
+[
+  [-180, 118, -210, 130, 48, 0.4],
+  [  55, 132, -245, 150, 55, 0.35],
+  [ 225, 108, -175, 108, 42, 0.5],
+  [-290, 122, -95,  118, 44, 0.3],
+  [ 190, 140,  55,  138, 50, 0.45],
+  [ -95, 115, 190,  122, 46, 0.38],
+  [ 310, 126, 130,  132, 48, 0.42],
+  [-230, 128,  95,  112, 42, 0.36],
+  [  40, 142, 225,  140, 52, 0.4],
+  [ -55, 112, -145,  95, 38, 0.55],
+  [ 155, 120,  -55,  88, 34, 0.48],
+  [-175, 135,  45,  102, 40, 0.32],
+  [ 270, 118, -225, 115, 44, 0.44],
+  [-115, 126, 268,  125, 47, 0.37],
+  [  -5, 150, -300, 160, 58, 0.28],
+  [ 340, 130, -50,  140, 52, 0.41],
+].forEach(args => makeCloud(...args));
+
+// ═══════════════════════════════════════════════
+//  DISTANT MOUNTAINS
+// ═══════════════════════════════════════════════
+{
+  const mtMatA = new THREE.MeshStandardMaterial({ color: 0x3e4e5a, roughness: 0.97, fog: true });
+  const mtMatB = new THREE.MeshStandardMaterial({ color: 0x4e606e, roughness: 0.97, fog: true });
+  const mtMatC = new THREE.MeshStandardMaterial({ color: 0x5a6a7a, roughness: 0.97, fog: true });
+
+  function peak(x, z, rx, h, rz, mat) {
+    mat = mat || mtMatA;
+    const geo = new THREE.CylinderGeometry(0, rx, h, 5, 1);
+    const m = new THREE.Mesh(geo, mat);
+    m.position.set(x, h * 0.5 - 1, z);
+    if (rz) m.scale.z = rz / rx;
+    m.castShadow = false; m.receiveShadow = false;
+    scene.add(m);
+  }
+
+  // North ridge
+  [[-200,40,62,22],[- 140,52,74,28],[-70,44,58,20],[-10,60,82,30],
+   [  50,46,66,24],[  120,54,76,28],[175,40,58,20],[225,50,70,26]].forEach(([x,h,rx,rz],i)=>{
+    peak(x,-228, rx, h, rz, i%2?mtMatA:mtMatB);
+    peak(x+rx*0.6,-240, rx*0.65, h*0.75, rz*0.8, mtMatC);
+  });
+  // South ridge
+  [[-210,42,65,24],[-140,54,78,28],[-60,44,60,22],[10,58,80,30],
+   [  80,46,68,26],[155,52,74,28],[200,40,60,22],[245,48,68,26]].forEach(([x,h,rx,rz],i)=>{
+    peak(x, 238, rx, h, rz, i%2?mtMatB:mtMatA);
+    peak(x+rx*0.6, 250, rx*0.65, h*0.75, rz*0.8, mtMatC);
+  });
+  // West ridge
+  [[-50,44,66,26],[-5,56,76,30],[45,42,60,22],[95,60,82,30],
+   [145,46,66,24],[190,52,72,28]].forEach(([z,h,rx,rz],i)=>{
+    peak(-235, z-30, rx, h, rz, i%2?mtMatA:mtMatB);
+    peak(-248, z-30+rx*0.5, rx*0.65, h*0.75, rz*0.8, mtMatC);
+  });
+  // East ridge
+  [[-60,48,70,28],[-10,54,76,30],[40,42,62,24],[90,58,80,28],
+   [150,44,64,24],[200,50,70,26]].forEach(([z,h,rx,rz],i)=>{
+    peak(242, z-30, rx, h, rz, i%2?mtMatB:mtMatA);
+    peak(254, z-30+rx*0.5, rx*0.65, h*0.75, rz*0.8, mtMatC);
+  });
+  // Dramatic corner peaks
+  peak(-245,-245, 80,105,55, mtMatA); peak(-260,-260,55,80,40,mtMatC);
+  peak( 245,-245, 75,98, 52, mtMatA); peak( 258,-260,52,75,38,mtMatC);
+  peak(-245, 245, 78,100,52, mtMatB); peak(-260, 260,55,78,40,mtMatC);
+  peak( 245, 245, 80,108,55, mtMatA); peak( 260, 260,58,82,42,mtMatC);
+}
+
+// ═══════════════════════════════════════════════
+//  MAP BOUNDARY DETAIL
+// ═══════════════════════════════════════════════
+
+// Dense tree windbreaks just outside the perimeter wall
+for (let i = -6; i <= 6; i++) {
+  const s = 0.95 + (i % 3) * 0.08;
+  tree(i * 20,    -152, s); tree(i * 18,    -162, s * 0.9);
+  tree(i * 20,     152, s); tree(i * 18,     162, s * 0.9);
+  tree(-152,  i * 20,   s); tree(-162,  i * 18,   s * 0.9);
+  tree( 152,  i * 20,   s); tree( 162,  i * 18,   s * 0.9);
+}
+// Extra corner tree clusters
+[[-148,-148],[-148,148],[148,-148],[148,148]].forEach(([cx,cz])=>{
+  for(let dx=-12;dx<=12;dx+=8) for(let dz=-12;dz<=12;dz+=8)
+    tree(cx+dx, cz+dz, 0.85+Math.abs(dx*dz)*0.001);
+});
+
+// Rock clusters along outer perimeter
+const perimRockMat = new THREE.MeshStandardMaterial({ color: 0x4a4840, roughness: 0.97 });
+function bigRock(x, z, s) {
+  s = s || 1;
+  mkBox(4*s, 2.5*s, 3.2*s, perimRockMat, x,      1.2*s, z,   Math.random()*Math.PI);
+  mkBox(3*s, 1.8*s, 2.4*s, perimRockMat, x+1.5*s,1.8*s, z-0.6, Math.random()*Math.PI);
+  mkBox(2*s, 1.2*s, 1.8*s, perimRockMat, x-1.2*s,0.9*s, z+1.2, Math.random()*Math.PI);
+}
+[
+  [-145,-75],[-145,75],[145,-75],[145,75],
+  [-75,-145],[75,-145],[-75,145],[75,145],
+  [-145,-110],[145,-110],[-145,110],[145,110],
+  [-110,-145],[-110,145],[110,-145],[110,145],
+].forEach(([x,z])=>bigRock(x, z, 1.0+Math.random()*0.4));
+
+// Derelict perimeter structures (ruined outposts)
+const derelictMat = new THREE.MeshStandardMaterial({ color: 0x8a8278, roughness: 0.95 });
+const derelictRoof = new THREE.MeshStandardMaterial({ color: 0x2a2826, roughness: 0.90 });
+function ruinedPost(x, z) {
+  // Partial walls at different heights
+  mkBox(5, 3.5, 0.7, derelictMat, x,     1.75, z);
+  mkBox(0.7, 2.2, 4,  derelictMat, x+2.5, 1.1,  z+1.5);
+  mkBox(3, 1.2, 0.7,  derelictMat, x,     0.6,  z+3.5);
+  // Broken roof slab
+  mkBox(4, 0.4, 3, derelictRoof, x+0.5, 3.7, z+0.5);
+  addCol(x, z, 6, 6);
+}
+ruinedPost(-140, -55);
+ruinedPost( 140,  55);
+ruinedPost(-140,  55);
+ruinedPost( 140, -55);
+ruinedPost( -55, -140);
+ruinedPost(  55,  140);
+ruinedPost( -55,  140);
+ruinedPost(  55, -140);
+
+// ═══════════════════════════════════════════════
 //  GROUND ARROWS
 // ═══════════════════════════════════════════════
 function groundArrow(dir, x, z) {
@@ -1526,7 +1755,7 @@ label('WORKS'  , 97, 0,'#553366');
 // ═══════════════════════════════════════════════
 //  PLAYER
 // ═══════════════════════════════════════════════
-const player=new THREE.Group(); player.position.set(0,0,8); scene.add(player);
+const player=new THREE.Group(); player.position.set(0, groundY(0,8), 8); scene.add(player);
 const body=new THREE.Mesh(new THREE.BoxGeometry(0.8,1.1,0.55),MAT.pBody);
 body.position.y=1.35; body.castShadow=true; player.add(body);
 const head=new THREE.Mesh(new THREE.BoxGeometry(0.65,0.65,0.65),MAT.pSkin);
@@ -1579,7 +1808,7 @@ function makeBotLabel(name){
 const teamBots = teamBotData.map((d,i)=>{
   const bodyMat=new THREE.MeshStandardMaterial({ roughness:0.86,color:BOT_COLORS_MAP[i%BOT_COLORS_MAP.length]});
   const g=new THREE.Group();
-  g.position.set(2+i*1.8, 0, 8);
+  g.position.set(2+i*1.8, groundY(2+i*1.8, 8), 8);
   scene.add(g);
   const b=new THREE.Mesh(new THREE.BoxGeometry(0.8,1.1,0.55),bodyMat);
   b.position.y=1.35; b.castShadow=true; g.add(b);
@@ -1661,6 +1890,20 @@ function blocked(nx,nz){
 }
 
 // ═══════════════════════════════════════════════
+//  GROUND HEIGHT LOOKUP
+// Returns the terrain floor Y at a given world X/Z position.
+// ═══════════════════════════════════════════════
+function groundY(px, pz) {
+  // Inner-compound court slab (top of highest layer)
+  if (Math.abs(px) <= 15 && Math.abs(pz) <= 11) return 1.1;
+  // Inner-compound courtyard cobble
+  if (Math.abs(px) <= 17 && Math.abs(pz) <= 13) return 0.9;
+  // Inner-compound stone floor
+  if (Math.abs(px) <= 53 && Math.abs(pz) <= 41) return 0.4;
+  return 0;
+}
+
+// ═══════════════════════════════════════════════
 //  FLIGHT
 // ═══════════════════════════════════════════════
 let flying = false;
@@ -1683,7 +1926,7 @@ let lastSpaceTime = 0;
 window.addEventListener('keydown', e => {
   if (e.code === 'Space') {
     lastSpaceTime = performance.now();
-    if (!flying && player.position.y <= 0.05) velY = JUMP_V;
+    if (!flying && player.position.y <= groundY(player.position.x, player.position.z) + 0.08) velY = JUMP_V;
   }
   // F — toggle fly mode
   if (e.code === 'KeyF' && !specterMode && !possessing) {
@@ -1751,6 +1994,7 @@ function animate(){
     }
 
     // ── Vertical movement ──
+    const _gY = insideInterior ? 0 : groundY(player.position.x, player.position.z);
     if(flying){
       // Space = ascend, Ctrl = descend
       if(K.Space)    velY =  FLY_SPD;
@@ -1758,12 +2002,12 @@ function animate(){
       else           velY = 0; // hover in place
       player.position.y += velY * dt;
       // land detection
-      if(player.position.y <= 0){ player.position.y = 0; flying = false; velY = 0; }
+      if(player.position.y <= _gY){ player.position.y = _gY; flying = false; velY = 0; }
     } else {
       // gravity + jump
       velY -= GRAVITY * dt;
       player.position.y += velY * dt;
-      if(player.position.y <= 0){ player.position.y = 0; velY = 0; }
+      if(player.position.y <= _gY){ player.position.y = _gY; velY = 0; }
     }
 
     // world bounds cap (skip when inside an interior — interiors are at x=500+)
@@ -1771,7 +2015,7 @@ function animate(){
       player.position.x = Math.max(-125, Math.min(125, player.position.x));
       player.position.z = Math.max(-125, Math.min(125, player.position.z));
     }
-    player.position.y = Math.max(0, Math.min(120, player.position.y));
+    player.position.y = Math.max(_gY, Math.min(120, player.position.y));
   }
 
   // ── team bots — independent AI (or specter wander if eliminated) ──
@@ -1873,7 +2117,7 @@ function animate(){
       ai.steerOffset *= 0.9; // decay steering when moving freely
     }
 
-    g.position.y = 0;
+    g.position.y = groundY(g.position.x, g.position.z);
     g.rotation.y = Math.atan2(nx, nz);
     g._t += dt * spd * 2.2;
     g._ll.rotation.x =  Math.sin(g._t) * 0.55;
@@ -1882,6 +2126,13 @@ function animate(){
 
   // ── item pickup check ──
   tickItems(dt);
+
+  // ── cloud drift ──
+  const _ct = clock.elapsedTime;
+  _clouds.forEach(({ sp, speed, ox }) => {
+    sp.position.x = ox + Math.sin(_ct * 0.04 + ox * 0.01) * 12 + _ct * speed;
+    if (sp.position.x > 400) sp.position.x -= 800;
+  });
 
   updateCam();
   renderer.render(scene,camera);
@@ -2685,6 +2936,7 @@ function restoreFromChallenge() {
     if (!activeWorldStakes.includes(stakeText)) {
       activeWorldStakes.push(stakeText);
       activateWorldStake(stakeText);
+      _pendingStakeBroadcasts.push(stakeText);
     }
   });
   if (newWorldStakes.length) showWorldStakeBanner(newWorldStakes);
@@ -2777,7 +3029,7 @@ function launchChallengeRoom() {
   saveMapState();
   const flash = document.getElementById('challenge-flash');
   flash.classList.add('show');
-  setTimeout(() => { window.location.href = 'challenge.html'; }, 1800);
+  setTimeout(() => { window.location.href = 'challenge.html'; }, 700);
 }
 
 // ── Match elapsed timer ──
@@ -2822,7 +3074,7 @@ function tickChallengeTimer(dt) {
   barEl.style.width = (frac * 100) + '%';
   barEl.style.background = urgent ? '#ff4455' : secs <= 30 ? '#ffdd44' : '#4dffb4';
 
-  if (secs <= 0) launchChallengeRoom();
+  // challenge launch is server-driven via map_challenge_go — no local trigger here
 }
 
 
@@ -4466,7 +4718,7 @@ function takeDamage(source) {
 function randomTeleport() {
   if (insideInterior) exitInterior();
   const [tx, tz] = TELEPORT_SPOTS[Math.floor(Math.random() * TELEPORT_SPOTS.length)];
-  player.position.set(tx, 0, tz);
+  player.position.set(tx, groundY(tx, tz), tz);
   showWarn('⚡ TELEPORTED!', 1.5);
 }
 
@@ -5068,6 +5320,7 @@ matchLog('🏁 Match started — good luck!', '#44ff88');
       if (stateMap[label]) {
         if (!activeWorldStakes.includes(text)) activeWorldStakes.push(text);
         activateWorldStake(text);
+        _mapSock.emit('map_activate_stake', { text });
         dot.style.background = '#4dffb4';
         dot.style.borderColor = '#4dffb4';
         dot.style.boxShadow = '0 0 6px #4dffb4';
@@ -5763,8 +6016,8 @@ window.launchChallengeRoom = launchChallengeRoom = function() {
     saveMapState();
     const flash = document.getElementById('challenge-flash');
     flash.classList.add('show');
-    setTimeout(function() { window.location.href = 'challenge.html'; }, 1800);
-  }, 5500);
+    setTimeout(function() { window.location.href = 'challenge.html'; }, 700);
+  }, 3800);
 };
 
 // 2. Patch showElimToast to trigger death announcements (only during live gameplay, not on return)
@@ -5800,6 +6053,121 @@ try {
     }
   }
 } catch(e) {}
+
+// ═══════════════════════════════════════════════
+//  MAP REAL-TIME MULTIPLAYER
+// ═══════════════════════════════════════════════
+let _pendingStakeBroadcasts = [];
+const MAP_REMOTE_COLORS = [0xaa3322, 0x226622, 0x885522, 0x7722aa, 0xcc6600, 0x228899];
+let _mapColorIdx = 0;
+const _mapRemotes = new Map(); // socketId -> { group, targetPos, targetRotY }
+
+function _spawnRemote(id, name, x, y, z) {
+  if (_mapRemotes.has(id)) return;
+  const color = MAP_REMOTE_COLORS[_mapColorIdx++ % MAP_REMOTE_COLORS.length];
+  const bodyMat = new THREE.MeshStandardMaterial({ roughness: 0.86, color });
+  const g = new THREE.Group();
+  g.position.set(x || 0, y || 0, z || 0);
+  scene.add(g);
+  const b = new THREE.Mesh(new THREE.BoxGeometry(0.8, 1.1, 0.55), bodyMat);
+  b.position.y = 1.35; b.castShadow = true; g.add(b);
+  const h = new THREE.Mesh(new THREE.BoxGeometry(0.65, 0.65, 0.65), MAT.pSkin);
+  h.position.y = 2.2; h.castShadow = true; g.add(h);
+  const ll = new THREE.Mesh(new THREE.BoxGeometry(0.33, 0.95, 0.38), MAT.pLegs);
+  ll.position.set(-0.22, 0.48, 0); g.add(ll);
+  const rl = new THREE.Mesh(new THREE.BoxGeometry(0.33, 0.95, 0.38), MAT.pLegs);
+  rl.position.set(0.22, 0.48, 0); g.add(rl);
+  g.add(makeBotLabel(name));
+  _mapRemotes.set(id, { group: g, targetPos: new THREE.Vector3(x || 0, y || 0, z || 0), targetRotY: 0 });
+}
+
+function _despawnRemote(id) {
+  const r = _mapRemotes.get(id);
+  if (r) { scene.remove(r.group); _mapRemotes.delete(id); }
+}
+
+function _moveRemote(id, x, y, z, rotY) {
+  const r = _mapRemotes.get(id);
+  if (!r) return;
+  r.targetPos.set(x, y, z);
+  r.targetRotY = rotY;
+}
+
+// Lerp remote players toward their targets each frame
+(function _remoteLoop() {
+  requestAnimationFrame(_remoteLoop);
+  _mapRemotes.forEach(r => {
+    r.group.position.lerp(r.targetPos, 0.25);
+    let dy = r.targetRotY - r.group.rotation.y;
+    if (dy > Math.PI)  dy -= 2 * Math.PI;
+    if (dy < -Math.PI) dy += 2 * Math.PI;
+    r.group.rotation.y += dy * 0.25;
+  });
+})();
+
+// Connect and sync
+const _mapName = localStorage.getItem('compound_name') || 'Player';
+const _mapSock = io();
+
+_mapSock.on('connect', () => {
+  _mapSock.emit('map_join', {
+    name: _mapName,
+    x: player.position.x,
+    y: player.position.y,
+    z: player.position.z,
+    rotY: player.rotation.y,
+  });
+  _pendingStakeBroadcasts.forEach(t => _mapSock.emit('map_activate_stake', { text: t }));
+  _pendingStakeBroadcasts = [];
+});
+
+_mapSock.on('map_player_list',   list => list.forEach(p => _spawnRemote(p.id, p.name, p.x, p.y, p.z)));
+_mapSock.on('map_player_joined', p    => _spawnRemote(p.id, p.name, p.x, p.y, p.z));
+_mapSock.on('map_player_left',   ({ id }) => _despawnRemote(id));
+_mapSock.on('map_player_moved',  ({ id, x, y, z, rotY }) => _moveRemote(id, x, y, z, rotY));
+
+_mapSock.on('map_stake_activated', ({ text }) => {
+  if (!activeWorldStakes.includes(text)) {
+    activeWorldStakes.push(text);
+    activateWorldStake(text);
+  }
+});
+_mapSock.on('map_world_stakes', stakes => {
+  stakes.forEach(text => {
+    if (!activeWorldStakes.includes(text)) {
+      activeWorldStakes.push(text);
+      activateWorldStake(text);
+    }
+  });
+});
+
+// Server-authoritative timer sync — overrides local drift every second
+_mapSock.on('map_timer_sync', ({ challengeTimer: ct, matchElapsed: me }) => {
+  challengeTimer = ct;
+  matchElapsed   = me;
+});
+
+// Server fires this when the challenge interval expires — all clients launch together
+_mapSock.on('map_challenge_go', () => {
+  if (!challengePending) launchChallengeRoom();
+});
+
+// Broadcast local position at 10 Hz
+setInterval(() => {
+  if (!_mapSock.connected) return;
+  _mapSock.emit('map_move', {
+    x: player.position.x,
+    y: player.position.y,
+    z: player.position.z,
+    rotY: player.rotation.y,
+  });
+}, 100);
+
+// Notify server before navigating away so other players see the leave immediately
+window.addEventListener('beforeunload', () => {
+  _mapSock.emit('map_leave');
+  _mapSock.disconnect();
+});
 
 // Run after all declarations so stakes, buildUFO, alienBanner, etc. are all defined
 _suppressDeathAnn = _returnedFromChallenge;
